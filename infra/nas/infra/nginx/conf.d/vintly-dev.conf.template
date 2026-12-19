@@ -31,6 +31,24 @@ server {
         return 403;
     }
 
+    # Grafana 외부 HTTPS 접속 (https://<NAS_DEV_DOMAIN>/grafana/)
+    location = /grafana {
+        return 301 /grafana/;
+    }
+
+    location /grafana/ {
+        set $grafana_upstream http://infra-grafana:3000;
+
+        proxy_pass $grafana_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection "upgrade";
+    }
+
     # Spring Boot DEV API (동적 DNS 해석)
     location / {
         set $vintly_dev_upstream http://vintly-dev-app:8080;
