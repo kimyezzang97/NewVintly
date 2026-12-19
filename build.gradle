@@ -91,3 +91,8 @@ dependencies {
 tasks.named('test') {
 	useJUnitPlatform()
 }
+
+// Docker 이미지 COPY build/libs/*.jar 시 plain jar가 함께 복사되지 않도록 비활성화
+tasks.named('jar') {
+	enabled = false
+}
