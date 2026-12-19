@@ -1,9 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Synology 비대화형 SSH에서도 docker 바이너리를 찾을 수 있도록 PATH 명시
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH}"
+
 # NewVintly PRD 무중단 Blue/Green 배포 스크립트
-# 사용법: bash /volume1/docker/scripts/deploy-prd-blue-green.sh [IMAGE_TAG]
-# 예:     bash /volume1/docker/scripts/deploy-prd-blue-green.sh ghcr.io/<owner>/newvintly:prd-abc1234
+# 사용법:
+#   일반 실행: sudo /volume1/docker/scripts/deploy-prd-blue-green.sh <IMAGE_TAG>
+#   비공개 GHCR pull 포함: printf '%s\n' "$GHCR_TOKEN" | sudo /volume1/docker/scripts/deploy-prd-blue-green.sh <IMAGE_TAG> <GHCR_USER>
 
 PRD_DIR="/volume1/docker/vintly-prd"
 UPSTREAM_FILE="/volume1/docker/infra/nginx/upstream/vintly-prd.inc"
@@ -11,8 +15,18 @@ NGINX_CONTAINER="infra-nginx"
 MAX_RETRIES=30
 SLEEP_SEC=2
 
-if [ $# -ge 1 ]; then
+if [ $# -ge 1 ] && [ -n "$1" ]; then
   export APP_IMAGE="$1"
+fi
+
+# GHCR 로그인 (2번째 인자로 GHCR_USER 전달 시 stdin에서 토큰 읽기 — ps aux 노출 방지)
+if [ $# -ge 2 ] && [ -n "$2" ]; then
+  GHCR_USER="$2"
+  IFS= read -r GHCR_TOKEN || true
+  if [ -n "${GHCR_TOKEN}" ]; then
+    echo "==> Logging in to ghcr.io as ${GHCR_USER}..."
+    printf '%s\n' "${GHCR_TOKEN}" | docker login ghcr.io -u "${GHCR_USER}" --password-stdin >/dev/null
+  fi
 fi
 
 # 1. 현재 활성 슬롯(blue 또는 green) 판별

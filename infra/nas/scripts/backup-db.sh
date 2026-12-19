@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export PATH="/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin:${PATH}"
+
 # MariaDB 일일 자동 백업 스크립트 (PRD / DEV)
 # DSM 제어판 > 작업 스케줄러에 매일 새벽 03:00 등록 권장
 
