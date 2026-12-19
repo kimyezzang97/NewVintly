@@ -1,0 +1,117 @@
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: infra-nginx
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      # Synology DSM(80/443)과 충돌을 피하기 위해 10080/10443에 바인딩
+      # 공유기 포트포워딩: 외부 80 -> NAS 10080, 외부 443 -> NAS 10443
+      - "10080:80"
+      - "10443:443"
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ./nginx/upstream:/etc/nginx/upstream:ro
+      - ./nginx/certbot/conf:/etc/letsencrypt:ro
+      - ./nginx/certbot/www:/var/www/certbot:ro
+      # PRD / DEV 정적 이미지 볼륨 (읽기 전용)
+      - /volume1/docker/vintly-prd/uploads:/var/www/vintly-prd/uploads:ro
+      - /volume1/docker/vintly-dev/uploads:/var/www/vintly-dev/uploads:ro
+    networks:
+      - proxy-net
+
+  certbot:
+    image: certbot/certbot:latest
+    container_name: infra-certbot
+    profiles:
+      # 상시 실행하지 않고 발급/갱신 시 `docker compose run --rm certbot ...`로 실행
+      - tools
+    volumes:
+      - ./nginx/certbot/conf:/etc/letsencrypt
+      - ./nginx/certbot/www:/var/www/certbot
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    container_name: infra-prometheus
+    restart: unless-stopped
+    mem_limit: 1024m
+    command:
+      - "--config.file=/etc/prometheus/prometheus.yml"
+      - "--storage.tsdb.path=/prometheus"
+      - "--storage.tsdb.retention.time=30d"
+      - "--storage.tsdb.retention.size=5GB"
+      - "--web.enable-lifecycle"
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./monitoring/prometheus/data:/prometheus
+    # 외부 노출 금지 (필요 시 SSH 포트포워딩 또는 내부망에서만 접근)
+    ports:
+      - "127.0.0.1:9090:9090"
+    networks:
+      - monitoring-net
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    container_name: infra-grafana
+    restart: unless-stopped
+    mem_limit: 512m
+    environment:
+      TZ: Asia/Seoul
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?GRAFANA_ADMIN_PASSWORD is required}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000}
+    volumes:
+      - ./monitoring/grafana/data:/var/lib/grafana
+    ports:
+      # 내부 LAN 전용 접근 권장 (공유기 외부 포트포워딩 X)
+      - "3000:3000"
+    depends_on:
+      - prometheus
+    networks:
+      - monitoring-net
+      - proxy-net
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.49.1
+    container_name: infra-cadvisor
+    restart: unless-stopped
+    mem_limit: 192m
+    privileged: true
+    command:
+      # Celeron J4125 CPU 보호를 위해 수집 주기를 30초로 완화하고 Docker 컨테이너만 수집
+      - "--housekeeping_interval=30s"
+      - "--docker_only=true"
+      - "--disable_metrics=percpu,sched,tcp,udp,disk,diskIO,hugetlb,referenced_memory,cpu_topology,resctrl"
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /volume1/@docker:/var/lib/docker:ro
+    networks:
+      - monitoring-net
+
+  node-exporter:
+    image: prom/node-exporter:v1.8.2
+    container_name: infra-node-exporter
+    restart: unless-stopped
+    mem_limit: 64m
+    command:
+      - "--path.rootfs=/host"
+      - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+    volumes:
+      # Synology DSM은 / 에 rslave 마운트 전파를 지원하지 않으므로 :ro만 사용
+      - /:/host:ro
+    networks:
+      - monitoring-net
+
+networks:
+  proxy-net:
+    external: true
+  monitoring-net:
+    external: true
