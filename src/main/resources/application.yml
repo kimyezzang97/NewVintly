@@ -22,6 +22,10 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # 외부 SMTP(네이버 메일) 장애나 비밀번호 만료로 컨테이너 헬스체크/무중단 배포가 막히지 않도록 제외
+    mail:
+      enabled: false
   metrics:
     tags:
       application: vintly
