@@ -7,6 +7,8 @@ spring:
       max-request-size: 100MB
 
 server:
+  # Nginx 리버스 프록시 뒤에서 X-Forwarded-Proto/For 헤더를 정상 인식
+  forward-headers-strategy: native
   tomcat:
     # 한도 초과로 업로드를 거절할 때, 톰캣은 남은 요청 본문을 끝까지 읽어 버려야 응답을 돌려줄 수 있다.
     # 기본값(2MB)을 넘어서면 커넥션을 끊어버려서, 클라이언트는 413 대신 "연결 끊김"을 보게 된다.
@@ -20,6 +22,138 @@ management:
   endpoint:
     health:
       show-details: never
+  health:
+    # 외부 SMTP(네이버 메일) 장애나 비밀번호 만료로 컨테이너 헬스체크/무중단 배포가 막히지 않도록 제외
+    mail:
+      enabled: false
   metrics:
     tags:
       application: vintly
+
+---
+# 운영(PRD) 프로파일 — 모든 민감 값은 NAS Docker .env에서 환경변수로 주입 (자격증명 커밋 금지)
+spring:
+  config:
+    activate:
+      on-profile: prd
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+    check-template-location: true
+    cache: true
+  datasource:
+    url: ${DB_URL}
+    driver-class-name: org.mariadb.jdbc.Driver
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:validate}
+    properties:
+      hibernate:
+        show_sql: false
+        format_sql: false
+  data:
+    redis:
+      host: ${REDIS_HOST:vintly-prd-redis}
+      port: ${REDIS_PORT:6379}
+  mail:
+    host: ${MAIL_HOST:smtp.naver.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+        debug: false
+
+mail:
+  from: ${MAIL_FROM:${MAIL_USERNAME}}
+
+company:
+  base-url: ${COMPANY_BASE_URL:https://vintly.co.kr}
+
+storage:
+  type: ${STORAGE_TYPE:local}
+  local:
+    root-dir: ${STORAGE_LOCAL_ROOT_DIR:/app/uploads}
+    domain: ${STORAGE_LOCAL_DOMAIN:https://vintly.co.kr}
+
+secret: ${JWT_SECRET}
+
+logging:
+  level:
+    root: info
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:warn}
+    org.hibernate.orm.jdbc.bind: ${SQL_BIND_LOG_LEVEL:warn}
+  config: classpath:logback-prd.xml
+
+---
+# 개발(DEV) 프로파일 — 모든 민감 값은 NAS Docker .env에서 환경변수로 주입 (자격증명 커밋 금지)
+spring:
+  config:
+    activate:
+      on-profile: dev
+  thymeleaf:
+    prefix: classpath:/templates/
+    suffix: .html
+    mode: HTML
+    encoding: UTF-8
+    check-template-location: true
+    cache: false
+  datasource:
+    url: ${DB_URL}
+    driver-class-name: org.mariadb.jdbc.Driver
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+  jpa:
+    hibernate:
+      ddl-auto: ${JPA_DDL_AUTO:update}
+    properties:
+      hibernate:
+        show_sql: false
+        format_sql: true
+  data:
+    redis:
+      host: ${REDIS_HOST:vintly-dev-redis}
+      port: ${REDIS_PORT:6379}
+  mail:
+    host: ${MAIL_HOST:smtp.naver.com}
+    port: ${MAIL_PORT:587}
+    username: ${MAIL_USERNAME}
+    password: ${MAIL_PASSWORD}
+    properties:
+      mail:
+        smtp:
+          auth: true
+          starttls:
+            enable: true
+            required: true
+        debug: false
+
+mail:
+  from: ${MAIL_FROM:${MAIL_USERNAME}}
+
+company:
+  base-url: ${COMPANY_BASE_URL}
+
+storage:
+  type: ${STORAGE_TYPE:local}
+  local:
+    root-dir: ${STORAGE_LOCAL_ROOT_DIR:/app/uploads}
+    domain: ${STORAGE_LOCAL_DOMAIN}
+
+secret: ${JWT_SECRET}
+
+logging:
+  level:
+    root: info
+    org.hibernate.SQL: ${SQL_LOG_LEVEL:debug}
+    org.hibernate.orm.jdbc.bind: ${SQL_BIND_LOG_LEVEL:trace}
+  config: classpath:logback-dev.xml

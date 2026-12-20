@@ -1,0 +1,101 @@
+services:
+  mariadb:
+    image: mariadb:11.3
+    container_name: vintly-dev-mariadb
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      TZ: Asia/Seoul
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MARIADB_DATABASE: ${DB_NAME:-vintly}
+      MARIADB_USER: ${DB_USERNAME:?DB_USERNAME is required}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --innodb-buffer-pool-size=512M
+      - --max-connections=50
+    ports:
+      # 로컬 개발 PC 접속은 SSH 터널링(ssh -L 3307:127.0.0.1:3307) 권장
+      - "127.0.0.1:3307:3306"
+    volumes:
+      - ./mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - vintly-dev-net
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: vintly-dev-redis
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vintly-dev-net
+
+  app:
+    image: ${APP_IMAGE:?APP_IMAGE is required}
+    container_name: vintly-dev-app
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      TZ: Asia/Seoul
+      SPRING_PROFILES_ACTIVE: dev
+      JAVA_OPTS: ${JAVA_OPTS:--Xms256m -Xmx512m}
+      DB_URL: jdbc:mariadb://vintly-dev-mariadb:3306/${DB_NAME:-vintly}?characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+      DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+      JPA_DDL_AUTO: ${JPA_DDL_AUTO:-update}
+      REDIS_HOST: vintly-dev-redis
+      REDIS_PORT: 6379
+      MAIL_HOST: ${MAIL_HOST:-smtp.naver.com}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USERNAME: ${MAIL_USERNAME:?MAIL_USERNAME is required}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:?MAIL_PASSWORD is required}
+      MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is required}
+      COMPANY_BASE_URL: ${COMPANY_BASE_URL:?COMPANY_BASE_URL is required}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+      STORAGE_TYPE: ${STORAGE_TYPE:-local}
+      STORAGE_LOCAL_ROOT_DIR: /app/uploads
+      STORAGE_LOCAL_DOMAIN: ${STORAGE_LOCAL_DOMAIN:?STORAGE_LOCAL_DOMAIN is required}
+    volumes:
+      - ./uploads:/app/uploads
+      - ./logs:/app/logs
+    depends_on:
+      mariadb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - vintly-dev-net
+      - proxy-net
+      - monitoring-net
+
+networks:
+  vintly-dev-net:
+    external: true
+  proxy-net:
+    external: true
+  monitoring-net:
+    external: true

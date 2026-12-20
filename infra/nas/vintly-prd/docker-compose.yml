@@ -1,0 +1,109 @@
+x-app-common: &app-common
+  image: ${APP_IMAGE:?APP_IMAGE is required}
+  restart: unless-stopped
+  mem_limit: 1536m
+  environment:
+    TZ: Asia/Seoul
+    SPRING_PROFILES_ACTIVE: prd
+    JAVA_OPTS: ${JAVA_OPTS:--Xms512m -Xmx1024m}
+    DB_URL: jdbc:mariadb://vintly-prd-mariadb:3306/${DB_NAME:-vintly}?characterEncoding=UTF-8&serverTimezone=Asia/Seoul
+    DB_USERNAME: ${DB_USERNAME:?DB_USERNAME is required}
+    DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    JPA_DDL_AUTO: ${JPA_DDL_AUTO:-validate}
+    REDIS_HOST: vintly-prd-redis
+    REDIS_PORT: 6379
+    MAIL_HOST: ${MAIL_HOST:-smtp.naver.com}
+    MAIL_PORT: ${MAIL_PORT:-587}
+    MAIL_USERNAME: ${MAIL_USERNAME:?MAIL_USERNAME is required}
+    MAIL_PASSWORD: ${MAIL_PASSWORD:?MAIL_PASSWORD is required}
+    MAIL_FROM: ${MAIL_FROM:?MAIL_FROM is required}
+    COMPANY_BASE_URL: ${COMPANY_BASE_URL:-https://vintly.co.kr}
+    JWT_SECRET: ${JWT_SECRET:?JWT_SECRET is required}
+    STORAGE_TYPE: ${STORAGE_TYPE:-local}
+    STORAGE_LOCAL_ROOT_DIR: /app/uploads
+    STORAGE_LOCAL_DOMAIN: ${STORAGE_LOCAL_DOMAIN:-https://vintly.co.kr}
+  volumes:
+    - ./uploads:/app/uploads
+    - ./logs:/app/logs
+  depends_on:
+    mariadb:
+      condition: service_healthy
+    redis:
+      condition: service_healthy
+  networks:
+    - vintly-prd-net
+    - proxy-net
+    - monitoring-net
+
+services:
+  mariadb:
+    image: mariadb:11.3
+    container_name: vintly-prd-mariadb
+    restart: unless-stopped
+    mem_limit: 2048m
+    environment:
+      TZ: Asia/Seoul
+      MARIADB_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is required}
+      MARIADB_DATABASE: ${DB_NAME:-vintly}
+      MARIADB_USER: ${DB_USERNAME:?DB_USERNAME is required}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is required}
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_general_ci
+      - --innodb-buffer-pool-size=1G
+      - --max-connections=100
+    volumes:
+      - ./mariadb:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - vintly-prd-net
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: vintly-prd-redis
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 128mb
+      - --maxmemory-policy
+      - allkeys-lru
+    environment:
+      TZ: Asia/Seoul
+    volumes:
+      - ./redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vintly-prd-net
+
+  app-blue:
+    <<: *app-common
+    container_name: vintly-prd-blue
+    profiles:
+      - blue
+
+  app-green:
+    <<: *app-common
+    container_name: vintly-prd-green
+    profiles:
+      - green
+
+networks:
+  vintly-prd-net:
+    external: true
+  proxy-net:
+    external: true
+  monitoring-net:
+    external: true

@@ -3,6 +3,7 @@ package com.vintly.infra.img;
 import com.vintly.domain.img.service.ImgService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 import software.amazon.awssdk.core.sync.RequestBody;
@@ -19,6 +20,7 @@ import java.util.stream.Collectors;
 
 @Slf4j
 @Service
+@ConditionalOnProperty(name = "storage.type", havingValue = "s3", matchIfMissing = true)
 public class S3ImgService implements ImgService {
 
     // 확장자로 인정할 형태 (점 + 영숫자 1~10자). 벗어나면 확장자 없이 저장한다.

@@ -13,6 +13,11 @@ java {
 	}
 }
 
+// Docker Engine 29+(최소 API 1.44) 호환을 위해 Testcontainers BOM을 1.21.4로 상향
+ext {
+	set('testcontainers.version', '1.21.4')
+}
+
 configurations {
 	compileOnly {
 		extendsFrom annotationProcessor
@@ -46,7 +51,7 @@ dependencies {
 	// test container
 	testImplementation("org.testcontainers:junit-jupiter")
 	testImplementation 'org.springframework.boot:spring-boot-testcontainers'
-	testImplementation 'org.testcontainers:mariadb:1.19.1'
+	testImplementation 'org.testcontainers:mariadb'
 	testImplementation("com.redis.testcontainers:testcontainers-redis:1.6.4") // redis
 
 	// mail
@@ -90,4 +95,9 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+}
+
+// Docker 이미지 COPY build/libs/*.jar 시 plain jar가 함께 복사되지 않도록 비활성화
+tasks.named('jar') {
+	enabled = false
 }

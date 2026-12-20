@@ -1,0 +1,47 @@
+# [활성화 방법]
+# 1. vintly.co.kr SSL 인증서 발급 완료 후 이 파일을 vintly-prd.conf 로 복사
+# 2. docker exec infra-nginx nginx -t && docker exec infra-nginx nginx -s reload
+
+server {
+    listen 443 ssl;
+    http2 on;
+    server_name vintly.co.kr www.vintly.co.kr;
+
+    ssl_certificate     /etc/letsencrypt/live/vintly.co.kr/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/vintly.co.kr/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_session_cache   shared:SSL:10m;
+    ssl_session_timeout 10m;
+
+    # 정적 이미지 서빙 (https://vintly.co.kr/images/...)
+    # 파일명에 타임스탬프+UUID가 포함되어 불변이므로 장기 브라우저 캐시 허용
+    location /images/ {
+        alias /var/www/vintly-prd/uploads/images/;
+        access_log off;
+        expires 365d;
+        add_header Cache-Control "public, max-age=31536000, immutable";
+        try_files $uri =404;
+    }
+
+    # Actuator(헬스/프로메테우스) 외부 접근 차단 (내부 monitoring-net에서만 스크랩)
+    location /actuator {
+        return 403;
+    }
+
+    # Spring Boot PRD API (Blue/Green 동적 upstream)
+    location / {
+        include /etc/nginx/upstream/vintly-prd.inc;
+
+        proxy_pass $vintly_prd_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+}
