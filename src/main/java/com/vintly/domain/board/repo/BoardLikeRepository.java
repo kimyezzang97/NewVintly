@@ -8,6 +8,8 @@ public interface BoardLikeRepository {
 
     void save(BoardLike boardLike);
 
+    void insertIgnore(Long boardId, Long memberId);
+
     int countLikesByBoardId(Long boardId);
 
     boolean existsLikeByBoardIdAndMemberId(Long boardId, Long memberId);

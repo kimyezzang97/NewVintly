@@ -17,6 +17,8 @@ public interface VintageLikeRepository {
 
     void save(VintageLike vintageLike);
 
+    void insertIgnore(Long vintageId, Long memberId);
+
     long deleteByVintageAndMember(Vintage vintage, Member member);
 
     // 탈퇴 회원이 누른 좋아요 전체 삭제

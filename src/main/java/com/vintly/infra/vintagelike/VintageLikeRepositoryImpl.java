@@ -40,6 +40,11 @@ public class VintageLikeRepositoryImpl implements VintageLikeRepository {
     }
 
     @Override
+    public void insertIgnore(Long vintageId, Long memberId) {
+        jpaRepository.insertIgnore(vintageId, memberId);
+    }
+
+    @Override
     public long deleteByVintageAndMember(Vintage vintage, Member member) {
         return jpaRepository.deleteByVintageAndMember(vintage, member);
     }

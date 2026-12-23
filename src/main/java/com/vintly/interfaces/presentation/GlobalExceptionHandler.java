@@ -1,12 +1,14 @@
 package com.vintly.interfaces.presentation;
 
 import com.vintly.interfaces.block.MemberBlockException;
+import com.vintly.interfaces.board.BoardCommentException;
 import com.vintly.interfaces.board.BoardException;
 import com.vintly.interfaces.member.MemberException;
 import com.vintly.interfaces.report.ReportException;
 import com.vintly.interfaces.vintage.VintageException;
 import com.vintly.interfaces.vintagecomment.VintageCommentException;
 import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.validation.BindingResult;
@@ -49,14 +51,26 @@ public class GlobalExceptionHandler {
     public ApiResponse<?> processValidationError(MethodArgumentNotValidException exception) {
         BindingResult bindingResult = exception.getBindingResult();
 
-        String errorMsg = bindingResult.getFieldErrors().get(0).getDefaultMessage();
+        String errorMsg;
+        if (!bindingResult.getFieldErrors().isEmpty()) {
+            errorMsg = bindingResult.getFieldErrors().get(0).getDefaultMessage();
+        } else if (!bindingResult.getAllErrors().isEmpty()) {
+            errorMsg = bindingResult.getAllErrors().get(0).getDefaultMessage();
+        } else {
+            errorMsg = "잘못된 요청입니다.";
+        }
         return new ApiResponse<>(false, 400, errorMsg, null);
     }
 
-    // PathVariable valid exception
+    // PathVariable / 메서드 파라미터 valid exception
     @ExceptionHandler(ConstraintViolationException.class)
     public ApiResponse<?> pathValidationError(ConstraintViolationException exception) {
-        return new ApiResponse<>(false, 400, "규칙을 지켜 확인해주세요.", null);
+        String errorMsg = exception.getConstraintViolations().stream()
+                .map(ConstraintViolation::getMessage)
+                .filter(msg -> msg != null && !msg.isBlank())
+                .findFirst()
+                .orElse("규칙을 지켜 확인해주세요.");
+        return new ApiResponse<>(false, 400, errorMsg, null);
     }
 
     // 존재하지 않는 리소스 조회/수정/삭제 시도 (ex. 없는 vintageId로 상세조회/수정/삭제)
@@ -148,6 +162,40 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BoardException.BoardAlreadyDeletedException.class)
     protected ApiResponse<?> boardAlreadyDeleted(BoardException.BoardAlreadyDeletedException e) {
         return new ApiResponse<>(false, 404, e.getMessage(), null);
+    }
+
+    /**
+     * [boardComment]
+     */
+
+    // 부모 댓글이 존재하지 않음
+    @ExceptionHandler(BoardCommentException.ParentCommentNotFoundException.class)
+    protected ApiResponse<?> boardParentCommentNotFound(BoardCommentException.ParentCommentNotFoundException e) {
+        return new ApiResponse<>(false, 404, e.getMessage(), null);
+    }
+
+    // 부모 댓글이 다른 게시글에 속해 있음
+    @ExceptionHandler(BoardCommentException.ParentCommentMismatchException.class)
+    protected ApiResponse<?> boardParentCommentMismatch(BoardCommentException.ParentCommentMismatchException e) {
+        return new ApiResponse<>(false, 400, e.getMessage(), null);
+    }
+
+    // 대댓글에 대댓글 불가
+    @ExceptionHandler(BoardCommentException.ReplyDepthExceededException.class)
+    protected ApiResponse<?> boardReplyDepthExceeded(BoardCommentException.ReplyDepthExceededException e) {
+        return new ApiResponse<>(false, 400, e.getMessage(), null);
+    }
+
+    // 댓글이 존재하지 않음
+    @ExceptionHandler(BoardCommentException.CommentNotFoundException.class)
+    protected ApiResponse<?> boardCommentNotFound(BoardCommentException.CommentNotFoundException e) {
+        return new ApiResponse<>(false, 404, e.getMessage(), null);
+    }
+
+    // 본인의 댓글이 아님
+    @ExceptionHandler(BoardCommentException.CommentNotOwnedException.class)
+    protected ApiResponse<?> boardCommentNotOwned(BoardCommentException.CommentNotOwnedException e) {
+        return new ApiResponse<>(false, 403, e.getMessage(), null);
     }
 
     /**

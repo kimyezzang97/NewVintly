@@ -75,7 +75,7 @@ public class VintageRequest {
                 @Schema(description = "유지할 이미지 ID 목록") List<Long> remainImgIdList,
 
                 @Schema(description = "새로 업로드할 이미지들 (1MB 이하 권장)")
-                @Size(min = 1, max = 10, message = "이미지는 1장 이상 10장 이하만 업로드 가능합니다.")
+                @Size(max = 10, message = "이미지는 10장 이하만 업로드 가능합니다.")
                 List<MultipartFile> imgList
         ){
             public List<Long> remainImageIdList() {

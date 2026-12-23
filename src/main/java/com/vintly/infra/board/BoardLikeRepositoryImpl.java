@@ -20,6 +20,11 @@ public class BoardLikeRepositoryImpl implements BoardLikeRepository {
     }
 
     @Override
+    public void insertIgnore(Long boardId, Long memberId) {
+        jpaRepository.insertIgnore(boardId, memberId);
+    }
+
+    @Override
     public int countLikesByBoardId(Long boardId) {
         return dslRepository.countLikesByBoardId(boardId);
     }

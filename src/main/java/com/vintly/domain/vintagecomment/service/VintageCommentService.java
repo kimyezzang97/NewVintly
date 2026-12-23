@@ -11,6 +11,7 @@ import com.vintly.domain.vintagecomment.entity.VintageComment;
 import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.interfaces.block.MemberBlockException;
 import com.vintly.interfaces.vintagecomment.VintageCommentException;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,8 +42,8 @@ public class VintageCommentService {
     @Transactional
     public Long create(Long vintageId, Long memberId, Long parentCommentId, String comment) {
 
-        // 여기서는 진짜 조회할 필요 없이 프록시만 필요하니까 getReferenceById 사용
-        Vintage vintageRef = vintageRepository.getReferenceById(vintageId);
+        Vintage vintageRef = vintageRepository.findBasicInfoById(vintageId)
+                .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
         Member memberRef   = memberRepository.findById(memberId)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
 

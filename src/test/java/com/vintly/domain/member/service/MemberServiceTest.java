@@ -20,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 
 import java.time.LocalDateTime;
@@ -330,5 +331,35 @@ public class MemberServiceTest {
         );
         Mockito.verify(memberRepository, Mockito.never()).delete(ArgumentMatchers.any());
         Mockito.verify(boardLikeRepository, Mockito.never()).deleteAllByMember(ArgumentMatchers.any());
+    }
+
+    @Test
+    @DisplayName("동시 회원가입으로 DB 유니크 제약 위반이 발생하면 500 대신 ConflictMemberException(409)으로 변환한다.")
+    void createMember_mapsDataIntegrityViolationToConflictMember() {
+        // Arrange
+        MemberRequest.JoinMember join = new MemberRequest.JoinMember("nick12", "race@example.com", "Pass123!");
+        Mockito.when(memberRepository.findByEmail(join.email())).thenReturn(Optional.empty());
+        Mockito.when(memberRepository.existsByNickname(join.nickname())).thenReturn(false);
+        Mockito.when(bCryptPasswordEncoder.encode(join.password())).thenReturn("encoded");
+        Mockito.when(memberRepository.save(ArgumentMatchers.any(Member.class)))
+                .thenThrow(new DataIntegrityViolationException("uk_member_email"));
+
+        // Act & Assert
+        assertThrows(MemberException.ConflictMemberException.class, () -> memberService.createMember(join));
+    }
+
+    @Test
+    @DisplayName("동시 닉네임 변경으로 DB 유니크 제약 위반이 발생하면 500 대신 ConflictNicknameException(409)으로 변환한다.")
+    void updateNickname_mapsDataIntegrityViolationToConflictNickname() {
+        // Arrange
+        Member member = new Member(1L, "test@example.com", "encoded", "oldNick",
+                "code", "ROLE_USER", Use.Y, null, null);
+        Mockito.when(memberRepository.existsByNickname("raceNick")).thenReturn(false);
+        Mockito.when(memberRepository.save(member))
+                .thenThrow(new DataIntegrityViolationException("uk_member_nickname"));
+
+        // Act & Assert
+        assertThrows(MemberException.ConflictNicknameException.class,
+                () -> memberService.updateNickname(member, "raceNick"));
     }
 }

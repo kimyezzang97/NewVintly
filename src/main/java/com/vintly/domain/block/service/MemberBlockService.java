@@ -9,7 +9,6 @@ import com.vintly.interfaces.block.MemberBlockException;
 import com.vintly.interfaces.member.MemberException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,16 +39,13 @@ public class MemberBlockService {
             return;
         }
 
-        Member blocked = memberRepository.findById(blockedId)
+        memberRepository.findById(blockedId)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
-        Member blocker = memberRepository.findById(blockerId)
+        memberRepository.findById(blockerId)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
 
-        try {
-            memberBlockRepository.save(MemberBlock.create(blocker, blocked));
-        } catch (DataIntegrityViolationException e) {
-            log.debug("동시 차단 요청으로 유니크 제약 위반 - blocker: {}, blocked: {}", blockerId, blockedId);
-        }
+        // INSERT IGNORE로 동시 중복 차단 시 rollback-only 오염(UnexpectedRollbackException) 없이 멱등 처리한다.
+        memberBlockRepository.insertIgnore(blockerId, blockedId);
     }
 
     // 차단하지 않은 상대를 해제해도 오류가 아니다. 결과("차단하지 않은 상태")가 같다.

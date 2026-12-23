@@ -13,6 +13,7 @@ import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.domain.vintagelike.repo.VintageLikeRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -85,10 +86,14 @@ public class MemberService {
         // 회원의 권한
         String role = "ROLE_USER";
 
-        // 회원정보 저장
-        Member member = memberRepository.save(new Member(
-                null, join.email(), encodePassword, join.nickname(), emailCode, role, Use.K, null, null)
-                );
+        // 회원정보 저장 (동시 가입으로 유니크 제약 위반 시 409 변환)
+        try {
+            memberRepository.save(new Member(
+                    null, join.email(), encodePassword, join.nickname(), emailCode, role, Use.K, null, null)
+            );
+        } catch (DataIntegrityViolationException e) {
+            throw new MemberException.ConflictMemberException();
+        }
 
         return emailCode;
     }
@@ -112,6 +117,11 @@ public class MemberService {
         }
 
         member.changeNickname(nickname);
+        try {
+            memberRepository.save(member);
+        } catch (DataIntegrityViolationException e) {
+            throw new MemberException.ConflictNicknameException();
+        }
     }
 
     // 비밀번호 변경

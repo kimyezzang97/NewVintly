@@ -25,6 +25,10 @@ public interface MemberBlockJpaRepository extends JpaRepository<MemberBlock, Lon
     void deleteByBlockerIdAndBlockedId(@Param("blockerId") Long blockerId, @Param("blockedId") Long blockedId);
 
     @Modifying
+    @Query(value = "INSERT IGNORE INTO member_block (blocker_id, blocked_id, created_at) VALUES (:blockerId, :blockedId, CURRENT_TIMESTAMP(6))", nativeQuery = true)
+    int insertIgnore(@Param("blockerId") Long blockerId, @Param("blockedId") Long blockedId);
+
+    @Modifying
     @Query("DELETE FROM member_block mb WHERE mb.blocker.memberId = :memberId OR mb.blocked.memberId = :memberId")
     void deleteAllByMemberId(@Param("memberId") Long memberId);
 }

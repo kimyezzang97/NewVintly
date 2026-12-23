@@ -15,6 +15,10 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EntityListeners(AuditingEntityListener.class) // JPA 생성 시간 자동 적용
 @Entity(name = "member")
+@Table(name = "member", uniqueConstraints = {
+        @UniqueConstraint(name = "uk_member_email", columnNames = {"email"}),
+        @UniqueConstraint(name = "uk_member_nickname", columnNames = {"nickname"})
+})
 public class Member extends BaseEntity {
 
     @Id

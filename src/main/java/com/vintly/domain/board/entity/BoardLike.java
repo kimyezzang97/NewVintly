@@ -15,6 +15,9 @@ import java.time.LocalDateTime;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EntityListeners(AuditingEntityListener.class)
 @Entity(name = "board_like")
+@Table(name = "board_like", uniqueConstraints = @UniqueConstraint(
+        name = "uk_board_like_board_member",
+        columnNames = {"board_id", "member_id"}))
 public class BoardLike {
 
     @Id

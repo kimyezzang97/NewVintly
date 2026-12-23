@@ -14,6 +14,10 @@ public interface VintageLikeJpaRepository extends JpaRepository<VintageLike, Lon
 
     long deleteByVintageAndMember(Vintage vintage, Member member);
 
+    @Modifying
+    @Query(value = "INSERT IGNORE INTO vintage_like (vintage_id, member_id, created_at, updated_at) VALUES (:vintageId, :memberId, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))", nativeQuery = true)
+    int insertIgnore(@Param("vintageId") Long vintageId, @Param("memberId") Long memberId);
+
     // 파생 쿼리(select 후 건별 delete) 대신 단일 delete 문으로 처리
     @Modifying
     @Query("DELETE FROM vintage_like vl WHERE vl.member = :member")
