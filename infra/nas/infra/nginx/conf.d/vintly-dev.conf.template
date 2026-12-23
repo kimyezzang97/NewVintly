@@ -22,7 +22,9 @@ server {
         alias /var/www/vintly-dev/uploads/images/;
         access_log off;
         expires 30d;
-        add_header Cache-Control "public, max-age=2592000";
+        add_header Cache-Control "public, max-age=2592000" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
         try_files $uri =404;
     }
 

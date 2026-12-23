@@ -14,23 +14,23 @@ import software.amazon.awssdk.core.sync.RequestBody;
 import software.amazon.awssdk.services.s3.S3Client;
 import software.amazon.awssdk.services.s3.model.PutObjectRequest;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 
 /**
- * S3 키 생성 규칙 테스트.
- *
- * 확장자가 없어도 업로드 시 Content-Type을 함께 저장하므로 이미지 서빙 자체는 문제없지만,
- * 원본 파일명의 확장자가 조용히 버려지던 문제(String.format 지정자 부족)를 막는다.
+ * S3 이미지 키 생성 및 업로드 파일 보안 검증 테스트.
  */
 @ExtendWith(MockitoExtension.class)
 class S3ImgServiceTest {
 
     private static final String BUCKET = "test-bucket";
     private static final String DOMAIN = "https://cdn.test";
+    private static final byte[] JPEG_BYTES = new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0x00, 0x10};
 
     @Mock
     private S3Client s3Client;
@@ -49,7 +49,7 @@ class S3ImgServiceTest {
     void keepsExtensionInS3Key() {
         // Arrange
         MultipartFile image = new MockMultipartFile(
-                "images", "shop.JPG", "image/jpeg", "dummy".getBytes());
+                "images", "shop.JPG", "image/jpeg", JPEG_BYTES);
 
         // Act
         List<String> urls = s3ImgService.uploadImgList(List.of(image), "vintage");
@@ -60,35 +60,34 @@ class S3ImgServiceTest {
     }
 
     @Test
-    @DisplayName("확장자가 없는 파일명이어도 예외 없이 업로드된다.")
+    @DisplayName("확장자가 없는 파일명이어도 정상 이미지 매직바이트면 감지된 확장자로 안전하게 업로드된다.")
     void uploadsWithoutExtensionWhenFilenameHasNoDot() {
-        // Arrange - 예전에는 substring(-1)로 StringIndexOutOfBoundsException이 났다
+        // Arrange
         MultipartFile image = new MockMultipartFile(
-                "images", "shop", "image/jpeg", "dummy".getBytes());
+                "images", "shop", "image/jpeg", JPEG_BYTES);
 
         // Act
         List<String> urls = s3ImgService.uploadImgList(List.of(image), "vintage");
 
         // Assert
-        assertThat(capturedKey()).startsWith("images/vintage/").doesNotContain(".");
+        assertThat(capturedKey()).startsWith("images/vintage/").endsWith(".jpg");
         assertThat(urls).hasSize(1);
     }
 
     @Test
-    @DisplayName("확장자 형태가 아닌 파일명은 S3 키에 섞여 들어가지 않는다.")
-    void ignoresSuspiciousExtension() {
-        // Arrange - 파일명은 클라이언트가 보내는 값이라 그대로 믿을 수 없다
-        MultipartFile image = new MockMultipartFile(
-                "images", "shop.jpg/../../etc/passwd", "image/jpeg", "dummy".getBytes());
+    @DisplayName("허용되지 않은 확장자나 HTML/SVG 업로드는 거부된다.")
+    void rejectsSuspiciousOrDisallowedFile() {
+        // Arrange
+        MultipartFile html = new MockMultipartFile(
+                "images", "evil.html", "text/html", "<script>alert(1)</script>".getBytes(StandardCharsets.UTF_8));
+        MultipartFile pathBypass = new MockMultipartFile(
+                "images", "shop.jpg/../../etc/passwd", "image/jpeg", JPEG_BYTES);
 
-        // Act
-        s3ImgService.uploadImgList(List.of(image), "vintage");
-
-        // Assert
-        assertThat(capturedKey())
-                .startsWith("images/vintage/")
-                .doesNotContain("..")
-                .doesNotContain("passwd");
+        // Act & Assert
+        assertThatThrownBy(() -> s3ImgService.uploadImgList(List.of(html), "vintage"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> s3ImgService.uploadImgList(List.of(pathBypass), "vintage"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     private String capturedKey() {

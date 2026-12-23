@@ -57,6 +57,7 @@ public class Member extends BaseEntity {
 
     public void enableMember(){
         this.useStatus = Use.Y;
+        this.emailCode = null;
     }
 
     public void changeNickname(String nickname) {

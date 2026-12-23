@@ -1,9 +1,11 @@
 package com.vintly.domain.auth.service;
 
+import com.vintly.domain.member.Use;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.util.RefreshCookieUtil;
+import com.vintly.interfaces.presentation.ApiResponse;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.Cookie;
@@ -11,13 +13,13 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import com.vintly.interfaces.presentation.ApiResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.concurrent.TimeUnit;
 
@@ -46,8 +48,16 @@ public class AuthService {
         }
 
         Member member = optionalMember.get();
-        member.enableMember();
+        if (member.getUseStatus() != Use.K) {
+            log.warn("이메일 인증 거부 - 대기(K) 상태가 아닌 계정: {}, status: {}", email, member.getUseStatus());
+            return false;
+        }
+        if (member.getCreatedAt() == null || member.getCreatedAt().isBefore(LocalDateTime.now().minusDays(1))) {
+            log.info("이메일 인증 실패 - 만료된 인증 링크: {}", email);
+            return false;
+        }
 
+        member.enableMember();
         return true;
     }
 
@@ -104,12 +114,23 @@ public class AuthService {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(new ApiResponse<>(false, 401, "invalid refresh token", null));
         }
 
-        log.info("reissue 성공 - email: {}, IP: {}", jwtUtil.getUsername(refresh), request.getRemoteAddr());
-
-        // 새로운 JWT 발급
+        // DB에서 최신 회원 상태·권한을 검증한다 (추방·탈퇴·권한 강등 회원의 무한 재발급 차단)
         String username = jwtUtil.getUsername(refresh);
-        String role = jwtUtil.getRole(refresh);
-        Long memberId = jwtUtil.getMemberId(refresh);
+        Optional<Member> optionalMember = memberRepository.findByEmail(username);
+        if (optionalMember.isEmpty() || optionalMember.get().getUseStatus() != Use.Y) {
+            redisTemplate.delete(redisKey);
+            response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
+            log.warn("reissue 거부 - 비활성/미존재 회원: {}, IP: {}", username, request.getRemoteAddr());
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(new ApiResponse<>(false, 401, "invalid refresh token", null));
+        }
+
+        Member member = optionalMember.get();
+        log.info("reissue 성공 - email: {}, IP: {}", username, request.getRemoteAddr());
+
+        // 새로운 JWT 발급 (DB의 최신 role, memberId 반영)
+        String role = member.getRole();
+        Long memberId = member.getMemberId();
         String newAccess = jwtUtil.createJwt("access", username, role, memberId, 1_800_000L); // 30분
         String newRefresh = jwtUtil.createJwt("refresh", username, role, memberId, 259_200_000L); // 3일
 

@@ -46,7 +46,7 @@ public class VintageController implements SwaggerVintageApi {
     }
 
     // 빈티지 매장 수정 (PATCH)
-    @PatchMapping("/{id}")
+    @PatchMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ApiResponse<?> updateVintage(@PathVariable Long id, @ModelAttribute VintageRequest.UpdateVintage request) {
 
         vintageFacade.updateVintage(id, request);

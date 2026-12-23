@@ -42,6 +42,9 @@ spring:
 company:
   base-url: http://localhost:8080
 
+cors:
+  allowed-origins: http://localhost:3000,http://localhost:8080
+
 # 아래는 전부 테스트용 더미값 — 실제 키가 아니다.
 secret: test-only-jwt-secret-key-not-a-real-credential-0123456789
 
