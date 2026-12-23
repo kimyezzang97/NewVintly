@@ -9,6 +9,7 @@ import com.vintly.domain.board.service.BoardLikeService;
 import com.vintly.domain.block.service.MemberBlockService;
 import com.vintly.domain.board.service.BoardService;
 import com.vintly.domain.img.service.ImgService;
+import com.vintly.domain.img.service.ImgTransactionHelper;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.service.MemberService;
 import com.vintly.infra.util.SecurityUtil;
@@ -31,6 +32,8 @@ import java.util.Optional;
 @Component
 @RequiredArgsConstructor
 public class BoardFacade {
+
+    private static final int MAX_IMAGE_COUNT = 10;
 
     private final BoardService boardService;
     private final BoardImgService boardImgService;
@@ -88,11 +91,16 @@ public class BoardFacade {
         Member member = memberService.findByEmail(email)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
 
+        List<MultipartFile> images = filterNonEmpty(request.images());
+        if (images.size() > MAX_IMAGE_COUNT) {
+            throw new IllegalArgumentException("이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
+
         Board board = boardService.createBoard(member, request.title(), request.content());
 
-        List<MultipartFile> images = request.images();
-        if (!CollectionUtils.isEmpty(images)) {
+        if (!images.isEmpty()) {
             List<String> imgUrls = imgService.uploadImgList(images, "board");
+            ImgTransactionHelper.deleteOnRollback(imgService, imgUrls);
             boardImgService.saveImgList(imgUrls, board);
         }
     }
@@ -125,8 +133,14 @@ public class BoardFacade {
         Member member = memberService.findByEmail(email)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
 
-        boardCommentService.deleteAllByBoardId(boardId);
+        // 소유권 검증을 최상단에서 수행해 권한 없는 요청이 댓글·좋아요·이미지를 건드리지 않도록 차단한다.
+        if (board.getMember() == null || !board.getMember().getMemberId().equals(member.getMemberId())) {
+            throw new BoardException.BoardForbiddenException();
+        }
+
+        List<String> deleteImgPaths = deleteBoardAssociations(board);
         boardService.deleteByWriter(board, member);
+        ImgTransactionHelper.deleteAfterCommit(imgService, deleteImgPaths);
     }
 
     // 게시글 삭제 (관리자)
@@ -135,15 +149,39 @@ public class BoardFacade {
         Board board = boardService.findById(boardId)
                 .orElseThrow(BoardException.BoardNotFoundException::new);
 
-        boardCommentService.deleteAllByBoardId(boardId);
+        List<String> deleteImgPaths = deleteBoardAssociations(board);
         boardService.deleteByAdmin(board);
+        ImgTransactionHelper.deleteAfterCommit(imgService, deleteImgPaths);
+    }
+
+    private List<String> deleteBoardAssociations(Board board) {
+        List<BoardImg> existingImgList = boardImgService.findImgEntityListByBoardId(board.getBoardId());
+        List<String> deleteImgPaths = existingImgList.stream()
+                .map(BoardImg::getImgPath)
+                .toList();
+
+        if (!existingImgList.isEmpty()) {
+            boardImgService.deleteAll(existingImgList);
+        }
+        boardLikeService.deleteAllLikesByBoard(board);
+        boardCommentService.deleteAllByBoardId(board.getBoardId());
+        return deleteImgPaths;
     }
 
     private void updateBoardImg(Board board, BoardRequest.UpdateBoard request) {
         List<Long> remainImgIdList = Optional.ofNullable(request.remainImgIdList())
                 .orElse(Collections.emptyList());
+        List<MultipartFile> newImages = filterNonEmpty(request.imgList());
 
         List<BoardImg> existingImgList = boardImgService.findImgEntityListByBoardId(board.getBoardId());
+
+        List<BoardImg> remainingImgs = existingImgList.stream()
+                .filter(img -> remainImgIdList.contains(img.getBoardImgId()))
+                .toList();
+
+        if (remainingImgs.size() + newImages.size() > MAX_IMAGE_COUNT) {
+            throw new IllegalArgumentException("이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
 
         List<BoardImg> toDelete = existingImgList.stream()
                 .filter(img -> !remainImgIdList.contains(img.getBoardImgId()))
@@ -153,13 +191,30 @@ public class BoardFacade {
                 .map(BoardImg::getImgPath)
                 .toList();
 
-        boardImgService.deleteAll(toDelete);
-        imgService.deleteImgList(deleteImgPaths);
-
-        List<MultipartFile> newImages = request.imgList();
-        if (!CollectionUtils.isEmpty(newImages)) {
-            List<String> uploadedPaths = imgService.uploadImgList(newImages, "board");
-            boardImgService.saveImgList(uploadedPaths, board);
+        if (!toDelete.isEmpty()) {
+            boardImgService.deleteAll(toDelete);
         }
+
+        // 남은 이미지의 sortOrder를 1부터 재정렬해 1번 삭제 시 다음 이미지가 썸네일로 승격되도록 한다.
+        for (int i = 0; i < remainingImgs.size(); i++) {
+            remainingImgs.get(i).updateSortOrder(i + 1);
+        }
+
+        if (!newImages.isEmpty()) {
+            List<String> uploadedPaths = imgService.uploadImgList(newImages, "board");
+            ImgTransactionHelper.deleteOnRollback(imgService, uploadedPaths);
+            boardImgService.saveImgList(uploadedPaths, board, remainingImgs.size() + 1);
+        }
+
+        ImgTransactionHelper.deleteAfterCommit(imgService, deleteImgPaths);
+    }
+
+    private List<MultipartFile> filterNonEmpty(List<MultipartFile> files) {
+        if (CollectionUtils.isEmpty(files)) {
+            return List.of();
+        }
+        return files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
     }
 }

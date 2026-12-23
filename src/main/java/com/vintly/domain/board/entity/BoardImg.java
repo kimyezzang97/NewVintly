@@ -36,4 +36,8 @@ public class BoardImg {
         boardImg.sortOrder = sortOrder;
         return boardImg;
     }
+
+    public void updateSortOrder(int sortOrder) {
+        this.sortOrder = sortOrder;
+    }
 }

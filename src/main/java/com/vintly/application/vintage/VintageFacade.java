@@ -2,6 +2,7 @@ package com.vintly.application.vintage;
 
 import com.vintly.domain.block.service.MemberBlockService;
 import com.vintly.domain.img.service.ImgService;
+import com.vintly.domain.img.service.ImgTransactionHelper;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.member.service.CustomUserDetails;
@@ -30,6 +31,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.CollectionUtils;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.ArrayList;
@@ -42,6 +44,8 @@ import java.util.stream.Stream;
 @Slf4j
 @RequiredArgsConstructor
 public class VintageFacade {
+
+    private static final int MAX_IMAGE_COUNT = 10;
 
     private final ImgService imgService;
     private final VintageLikeService vintageLikeService;
@@ -57,11 +61,18 @@ public class VintageFacade {
     @CacheEvict(cacheNames = "vintages", allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public void createVintage(VintageRequest.CreateVintage createVintage) {
-        try {
-            List<MultipartFile> files = createVintage.images();
+        List<MultipartFile> files = filterNonEmpty(createVintage.images());
+        if (files.isEmpty()) {
+            throw new IllegalArgumentException("이미지는 1장 이상 업로드해야 합니다.");
+        }
+        if (files.size() > MAX_IMAGE_COUNT) {
+            throw new IllegalArgumentException("이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
 
-            // S3 모든 이미지 업로드
-            List<String> imgUrls = imgService.uploadImgList(files, "vintage"); // /vintages/ 경로에
+        try {
+            // 모든 이미지 업로드 (롤백 시 보상 삭제 등록)
+            List<String> imgUrls = imgService.uploadImgList(files, "vintage");
+            ImgTransactionHelper.deleteOnRollback(imgService, imgUrls);
 
             // Vintage 매장 생성 - 대표 이미지 ID는 저장 후 가져옴
             Vintage vintage = vintageService.createVintage(createVintage);
@@ -72,6 +83,8 @@ public class VintageFacade {
             // 대표 이미지 등록
             vintage.updateThumbnail(vintageImgList.get(0).getVintageImgId());
 
+        } catch (IllegalArgumentException e) {
+            throw e;
         } catch (Exception e) {
             log.error("빈티지 매장 등록 중 오류 발생", e);
             throw new VintageException.VintageCreateException(e);
@@ -128,12 +141,12 @@ public class VintageFacade {
 
     // 빈티지 매장 수정
     @CacheEvict(cacheNames = "vintages", allEntries = true)
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateVintage(Long vintageId, VintageRequest.UpdateVintage request) {
         Vintage vintage = vintageService.findBasicInfoById(vintageId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
 
-        // 1. 기본 정보 수정
+        // 1. 기본 정보 수정 (null 필드는 기존 값 유지)
         vintage.updateInfo(
                 request.name(),
                 request.state(),
@@ -146,65 +159,96 @@ public class VintageFacade {
         updateVintageImg(vintage, request);
     }
 
-    // 빈티지 매장 이미지 수정(DB, S3)
+    // 빈티지 매장 이미지 수정(DB, 스토리지)
     private void updateVintageImg(Vintage vintage, VintageRequest.UpdateVintage request) {
         // 삭제하지 않고 남기기로 한 이미지 리스트
         List<Long> remainImgList = Optional.ofNullable(request.remainImageIdList()).orElse(List.of());
+        List<MultipartFile> newImages = filterNonEmpty(request.imgList());
 
         // 기존 이미지 조회
         List<VintageImg> existingImgList = vintageImgService.findImgEntityListByVintage(vintage);
 
-        // 삭제 원하는 이미지들 선별
+        List<VintageImg> remainingImgs = existingImgList.stream()
+                .filter(img -> remainImgList.contains(img.getVintageImgId()))
+                .toList();
+
+        if (remainingImgs.size() + newImages.size() > MAX_IMAGE_COUNT) {
+            throw new IllegalArgumentException("이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
+
+        // 삭제 대상 이미지 선별
         List<VintageImg> toDelete = existingImgList.stream()
                 .filter(img -> !remainImgList.contains(img.getVintageImgId()))
                 .toList();
 
-        // DB 삭제
-        vintageImgService.deleteAll(toDelete);
-
-        // S3 삭제
         List<String> deleteImgPaths = toDelete.stream()
                 .map(VintageImg::getImgPath)
                 .toList();
-        imgService.deleteImgList(deleteImgPaths);
 
-        // 새 이미지 S3 업로드
-        List<String> uploadedImgPathList = imgService.uploadImgList(request.imgList(), "vintage"); // /vintages/ 경로에
-
-        // 엔티티 생성 및 저장
-        List<VintageImg> vintageImgList = vintageImgService.saveImgList(uploadedImgPathList, vintage);
-
-        // 대표 이미지 갱신
-        if (!vintageImgList.isEmpty()) {
-            vintage.updateThumbnail(vintageImgList.get(0).getVintageImgId());
+        // DB 삭제 선행
+        if (!toDelete.isEmpty()) {
+            vintageImgService.deleteAll(toDelete);
         }
+
+        // 새 이미지 업로드 및 저장 (롤백 시 보상 삭제)
+        List<VintageImg> savedNewImgs = List.of();
+        if (!newImages.isEmpty()) {
+            List<String> uploadedImgPathList = imgService.uploadImgList(newImages, "vintage");
+            ImgTransactionHelper.deleteOnRollback(imgService, uploadedImgPathList);
+            savedNewImgs = vintageImgService.saveImgList(uploadedImgPathList, vintage);
+        }
+
+        // 기존 대표 이미지가 삭제된 경우에만 남은 첫 이미지 → 새 첫 이미지 → null 순으로 재지정
+        Long currentThumbnailId = vintage.getVintageImageId();
+        boolean currentThumbnailKept = currentThumbnailId != null && remainingImgs.stream()
+                .anyMatch(img -> currentThumbnailId.equals(img.getVintageImgId()));
+        if (!currentThumbnailKept) {
+            if (!remainingImgs.isEmpty()) {
+                vintage.updateThumbnail(remainingImgs.get(0).getVintageImgId());
+            } else if (!savedNewImgs.isEmpty()) {
+                vintage.updateThumbnail(savedNewImgs.get(0).getVintageImgId());
+            } else {
+                vintage.clearThumbnail();
+            }
+        }
+
+        // 기존 물리 파일은 DB 커밋 이후에만 삭제
+        ImgTransactionHelper.deleteAfterCommit(imgService, deleteImgPaths);
     }
 
     // 빈티지 매장 삭제
     @CacheEvict(cacheNames = "vintages", allEntries = true)
-    public void deleteVintage(Long vintageId){
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteVintage(Long vintageId) {
         // 1. 빈티지 조회
         Vintage vintage = vintageService.findBasicInfoById(vintageId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
 
-        // 2. 댓글 삭제
-        vintageCommentService.deleteAllCommentsByVintage(vintage);
-
-        // 3. 좋아요 삭제
-        vintageLikeService.deleteAllLikesByVintage(vintage);
-
-        // 4. 이미지 처리
+        // 2. 삭제 대상 이미지 경로 수집
         List<VintageImg> vintageImgList = vintageImgService.findImgEntityListByVintage(vintage);
-
         List<String> imgPathList = vintageImgList.stream()
                 .map(VintageImg::getImgPath)
                 .toList();
 
-        imgService.deleteImgList(imgPathList); // S3
-        vintageImgService.deleteAll(vintageImgList); // DB
-
-        // 5. 빈티지 삭제
+        // 3. DB 삭제 선행
+        vintageCommentService.deleteAllCommentsByVintage(vintage);
+        vintageLikeService.deleteAllLikesByVintage(vintage);
+        if (!vintageImgList.isEmpty()) {
+            vintageImgService.deleteAll(vintageImgList);
+        }
         vintageService.delete(vintage);
+
+        // 4. 물리 파일은 커밋 후 삭제
+        ImgTransactionHelper.deleteAfterCommit(imgService, imgPathList);
+    }
+
+    private List<MultipartFile> filterNonEmpty(List<MultipartFile> files) {
+        if (CollectionUtils.isEmpty(files)) {
+            return List.of();
+        }
+        return files.stream()
+                .filter(file -> file != null && !file.isEmpty())
+                .toList();
     }
 
 }

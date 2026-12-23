@@ -31,6 +31,7 @@ public class VintageCommentService {
         return vintageCommentRepository.findCommentsByVintageId(vintageId, blockedIds);
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public void deleteAllCommentsByVintage(Vintage vintage) {
         vintageCommentRepository.deleteAllCommentsByVintageId(vintage);
     }

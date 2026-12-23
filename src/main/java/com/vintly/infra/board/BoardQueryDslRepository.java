@@ -37,7 +37,7 @@ public class BoardQueryDslRepository {
                         board.authorNickname,
                         board.title,
                         board.viewCount,
-                        boardLike.boardLikeId.count(),
+                        boardLike.boardLikeId.countDistinct(),
                         boardComment.boardCommentId.countDistinct(),
                         boardImg.imgPath.min(),
                         board.createdAt,

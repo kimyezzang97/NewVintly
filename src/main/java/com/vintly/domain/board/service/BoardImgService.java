@@ -17,9 +17,13 @@ public class BoardImgService {
     private final BoardImgRepository boardImgRepository;
 
     public List<BoardImg> saveImgList(List<String> imgUrls, Board board) {
+        return saveImgList(imgUrls, board, 1);
+    }
+
+    public List<BoardImg> saveImgList(List<String> imgUrls, Board board, int startSortOrder) {
         List<BoardImg> boardImgList = new ArrayList<>();
         for (int i = 0; i < imgUrls.size(); i++) {
-            boardImgList.add(BoardImg.create(board, imgUrls.get(i), i + 1));
+            boardImgList.add(BoardImg.create(board, imgUrls.get(i), startSortOrder + i));
         }
         return boardImgRepository.saveAll(boardImgList);
     }
