@@ -1,0 +1,21 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- 공통 페이지네이션 프래그먼트 (Phase 1~3 목록 화면 공용) -->
+<nav th:fragment="pagination(page, baseUrl)" th:if="${page != null and page.totalPages > 1}" aria-label="페이지 이동" class="mt-4">
+    <ul class="pagination pagination-sm justify-content-center flex-wrap mb-0">
+        <li class="page-item" th:classappend="${page.first} ? ' disabled'">
+            <a class="page-link" th:href="@{${baseUrl}(page=${page.number - 1})}">이전</a>
+        </li>
+        <li class="page-item"
+            th:each="i : ${#numbers.sequence(T(java.lang.Math).max(0, page.number - 2), T(java.lang.Math).min(page.totalPages - 1, page.number + 2))}"
+            th:classappend="${i == page.number} ? ' active'">
+            <a class="page-link" th:href="@{${baseUrl}(page=${i})}" th:text="${i + 1}">1</a>
+        </li>
+        <li class="page-item" th:classappend="${page.last} ? ' disabled'">
+            <a class="page-link" th:href="@{${baseUrl}(page=${page.number + 1})}">다음</a>
+        </li>
+    </ul>
+</nav>
+</body>
+</html>

@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('대시보드')}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <div class="row g-3 mb-4">
+            <div class="col-6 col-xl-3">
+                <div class="stat-card p-3 h-100">
+                    <div class="text-muted small mb-1">빈티지 매장</div>
+                    <div class="fs-4 fw-bold" th:text="${vintageCount != null ? vintageCount : '-'}">-</div>
+                    <a th:href="@{/admin/vintages}" class="small text-success text-decoration-none">매장 관리 &rarr;</a>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="stat-card p-3 h-100">
+                    <div class="text-muted small mb-1">미처리 신고</div>
+                    <div class="fs-4 fw-bold text-danger" th:text="${pendingReportCount != null ? pendingReportCount : '-'}">-</div>
+                    <a th:href="@{/admin/reports}" class="small text-success text-decoration-none">신고 관리 &rarr;</a>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="stat-card p-3 h-100">
+                    <div class="text-muted small mb-1">전체 회원</div>
+                    <div class="fs-4 fw-bold" th:text="${memberCount != null ? memberCount : '-'}">-</div>
+                    <a th:href="@{/admin/members}" class="small text-success text-decoration-none">회원 관리 &rarr;</a>
+                </div>
+            </div>
+            <div class="col-6 col-xl-3">
+                <div class="stat-card p-3 h-100">
+                    <div class="text-muted small mb-1">전체 게시글</div>
+                    <div class="fs-4 fw-bold" th:text="${boardCount != null ? boardCount : '-'}">-</div>
+                    <a th:href="@{/admin/boards}" class="small text-success text-decoration-none">게시판 관리 &rarr;</a>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-4">
+                <h2 class="h6 fw-bold mb-2">운영 빠른 안내</h2>
+                <p class="text-muted small mb-0">
+                    좌측 메뉴(모바일은 상단 ☰ 메뉴)에서 빈티지 매장, 신고, 게시판, 회원, 유튜브 링크를 관리할 수 있습니다.
+                </p>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

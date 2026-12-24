@@ -1,0 +1,87 @@
+:root {
+    --vintly-sidebar-width: 248px;
+    --vintly-bg: #f6f7f9;
+    --vintly-sidebar-bg: #161a23;
+    --vintly-sidebar-hover: rgba(255, 255, 255, 0.08);
+    --vintly-accent: #198754;
+}
+
+body {
+    background-color: var(--vintly-bg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    min-height: 100vh;
+}
+
+.admin-wrapper {
+    display: flex;
+    min-height: 100vh;
+}
+
+.admin-sidebar {
+    width: var(--vintly-sidebar-width);
+    background-color: var(--vintly-sidebar-bg);
+    color: #e5e7eb;
+    flex-shrink: 0;
+}
+
+.admin-sidebar .nav-link {
+    color: #cbd5e1;
+    border-radius: 0.5rem;
+    padding: 0.65rem 0.9rem;
+    font-weight: 500;
+    display: flex;
+    align-items: center;
+    gap: 0.65rem;
+    transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.admin-sidebar .nav-link:hover {
+    background-color: var(--vintly-sidebar-hover);
+    color: #ffffff;
+}
+
+.admin-sidebar .nav-link.active {
+    background-color: var(--vintly-accent);
+    color: #ffffff;
+}
+
+.admin-main {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.admin-topbar {
+    background-color: #ffffff;
+    border-bottom: 1px solid #e5e7eb;
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+}
+
+.stat-card {
+    border: 1px solid #e5e7eb;
+    border-radius: 0.75rem;
+    background: #ffffff;
+    transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 18px rgba(0, 0, 0, 0.05);
+}
+
+.login-card {
+    max-width: 420px;
+    width: 100%;
+    border: 1px solid #e5e7eb;
+    border-radius: 1rem;
+    box-shadow: 0 12px 30px rgba(0, 0, 0, 0.06);
+}
+
+@media (max-width: 991.98px) {
+    .admin-sidebar.offcanvas-lg {
+        width: 270px;
+    }
+}

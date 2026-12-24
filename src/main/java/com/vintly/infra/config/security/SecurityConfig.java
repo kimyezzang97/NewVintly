@@ -26,8 +26,12 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.csrf.CsrfException;
 import java.util.Arrays;
 import java.util.List;
 
@@ -54,7 +58,57 @@ public class SecurityConfig {
                 .toList();
     }
 
+    /**
+     * [관리자 웹 체인] /admin/** 전용 — 세션 + Form 로그인 + CSRF 보호.
+     * 기존 모바일/API용 JWT Stateless 체인(@Order(2))과 완전히 분리해 서로 영향을 주지 않는다.
+     */
     @Bean
+    @Order(1)
+    public SecurityFilterChain adminFilterChain(HttpSecurity http) throws Exception {
+        http
+                .securityMatcher("/admin", "/admin/**")
+                .httpBasic(AbstractHttpConfigurer::disable)
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.IF_REQUIRED))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/admin/login", "/admin/css/**", "/admin/js/**").permitAll()
+                        .anyRequest().hasRole("ADMIN"))
+                .formLogin(form -> form
+                        .loginPage("/admin/login")
+                        .loginProcessingUrl("/admin/login")
+                        .usernameParameter("email")
+                        .passwordParameter("password")
+                        .defaultSuccessUrl("/admin", true)
+                        .failureUrl("/admin/login?error=true")
+                        .permitAll())
+                .logout(logout -> logout
+                        .logoutUrl("/admin/logout")
+                        .logoutSuccessUrl("/admin/login?logout=true")
+                        .invalidateHttpSession(true)
+                        .deleteCookies("JSESSIONID"))
+                .exceptionHandling(ex -> ex
+                        .accessDeniedHandler((request, response, accessDeniedException) -> {
+                            // CSRF 위반은 403 반환, 권한 부족(ROLE_USER)은 세션을 정리하고 로그인 화면으로 안내
+                            if (accessDeniedException instanceof CsrfException) {
+                                response.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid CSRF token");
+                                return;
+                            }
+                            HttpSession session = request.getSession(false);
+                            if (session != null) {
+                                session.invalidate();
+                            }
+                            SecurityContextHolder.clearContext();
+                            response.sendRedirect("/admin/login?denied=true");
+                        }));
+
+        return http.build();
+    }
+
+    /**
+     * [API 체인] 기존 모바일/클라이언트용 JWT Stateless 필터체인.
+     */
+    @Bean
+    @Order(2)
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception{
 
         http
