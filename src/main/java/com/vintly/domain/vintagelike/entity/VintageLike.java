@@ -16,6 +16,9 @@ import org.springframework.data.jpa.domain.support.AuditingEntityListener;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EntityListeners(AuditingEntityListener.class) // JPA 생성 시간 자동 적용
 @Entity(name = "vintage_like")
+@Table(name = "vintage_like", uniqueConstraints = @UniqueConstraint(
+        name = "uk_vintage_like_vintage_member",
+        columnNames = {"vintage_id", "member_id"}))
 public class VintageLike extends BaseEntity {
 
     @Id

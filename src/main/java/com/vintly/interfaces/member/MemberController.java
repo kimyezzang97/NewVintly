@@ -4,12 +4,16 @@ import com.vintly.application.member.MemberFacade;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.service.MemberService;
 import com.vintly.infra.config.swagger.api.SwaggerMemberApi;
+import com.vintly.infra.util.RefreshCookieUtil;
 import com.vintly.infra.util.SecurityUtil;
 import com.vintly.interfaces.presentation.ApiResponse;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpHeaders;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
@@ -55,35 +59,31 @@ public class MemberController implements SwaggerMemberApi {
 
      // 회원가입
     @PostMapping("/join")
-    public ApiResponse<?> createMember(@RequestBody MemberRequest.JoinMember join){
+    public ApiResponse<?> createMember(@Valid @RequestBody MemberRequest.JoinMember join){
         memberFacade.joinMember(join);
         return new ApiResponse<>(true, 200, "회원가입에 성공하였습니다. 이메일 인증을 완료 해주세요.", null);
     }
 
     // 닉네임 변경
     @PatchMapping("/me/nickname")
-    public ApiResponse<?> updateNickname(@RequestBody MemberRequest.ChangeNickname request) {
-        String email = SecurityUtil.getCurrentEmail();
-        Member member = memberService.findByEmail(email)
-                .orElseThrow(MemberException.MemberNotFoundException::new);
-        memberService.updateNickname(member, request.nickname());
+    public ApiResponse<?> updateNickname(@Valid @RequestBody MemberRequest.ChangeNickname request) {
+        memberService.updateNickname(SecurityUtil.getCurrentEmail(), request.nickname());
         return new ApiResponse<>(true, 200, "닉네임이 변경되었습니다.", null);
     }
 
-    // 비밀번호 변경
+    // 비밀번호 변경 (기존 refresh 토큰 폐기 + 쿠키 만료)
     @PatchMapping("/me/password")
-    public ApiResponse<?> updatePassword(@RequestBody MemberRequest.ChangePassword request) {
-        String email = SecurityUtil.getCurrentEmail();
-        Member member = memberService.findByEmail(email)
-                .orElseThrow(MemberException.MemberNotFoundException::new);
-        memberService.updatePassword(member, request.currentPassword(), request.newPassword());
+    public ApiResponse<?> updatePassword(@Valid @RequestBody MemberRequest.ChangePassword request, HttpServletResponse response) {
+        memberFacade.changePassword(SecurityUtil.getCurrentEmail(), request.currentPassword(), request.newPassword());
+        response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
         return new ApiResponse<>(true, 200, "비밀번호가 변경되었습니다.", null);
     }
 
-    // 회원 탈퇴
+    // 회원 탈퇴 (refresh 쿠키 만료 헤더 포함)
     @DeleteMapping("/me")
-    public ApiResponse<?> withdrawMember(@RequestBody MemberRequest.WithdrawMember request) {
+    public ApiResponse<?> withdrawMember(@Valid @RequestBody MemberRequest.WithdrawMember request, HttpServletResponse response) {
         memberFacade.withdrawMember(SecurityUtil.getCurrentEmail(), request.password());
+        response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
         return new ApiResponse<>(true, 200, "회원 탈퇴가 완료되었습니다.", null);
     }
 }

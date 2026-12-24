@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class YoutubeLinkController implements SwaggerYoutubeLinkApi {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final YoutubeLinkFacade youtubeLinkFacade;
 
     @GetMapping
@@ -24,7 +26,9 @@ public class YoutubeLinkController implements SwaggerYoutubeLinkApi {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        Pageable pageable = PageRequest.of(page, size);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
         return new ApiResponse<>(true, 200, "", PageResponse.from(youtubeLinkFacade.getYoutubeLinkList(pageable)));
     }
 }

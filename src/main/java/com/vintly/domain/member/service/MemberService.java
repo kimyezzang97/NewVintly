@@ -13,18 +13,21 @@ import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.domain.vintagelike.repo.VintageLikeRepository;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.security.SecureRandom;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.Optional;
-import java.util.concurrent.ThreadLocalRandom;
 
 @Service
 @Slf4j
 public class MemberService {
+
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
 
     private final MemberRepository memberRepository;
     private final BCryptPasswordEncoder bCryptPasswordEncoder;
@@ -79,22 +82,34 @@ public class MemberService {
         // 비밀번호 암호화
         String encodePassword = bCryptPasswordEncoder.encode(join.password());
 
-        // email code random 6자리
-        String emailCode = "" + ThreadLocalRandom.current().nextInt(100000, 1000000);
+        // email code random 6자리 (암호학적 난수 생성기 사용)
+        String emailCode = String.valueOf(100000 + SECURE_RANDOM.nextInt(900000));
 
         // 회원의 권한
         String role = "ROLE_USER";
 
-        // 회원정보 저장
-        Member member = memberRepository.save(new Member(
-                null, join.email(), encodePassword, join.nickname(), emailCode, role, Use.K, null, null)
-                );
+        // 회원정보 저장 (동시 가입으로 유니크 제약 위반 시 409 변환)
+        try {
+            memberRepository.save(new Member(
+                    null, join.email(), encodePassword, join.nickname(), emailCode, role, Use.K, null, null)
+            );
+        } catch (DataIntegrityViolationException e) {
+            throw new MemberException.ConflictMemberException();
+        }
 
         return emailCode;
     }
 
     public Optional<Member> findByEmail(String email) {
         return memberRepository.findByEmail(email);
+    }
+
+    // 닉네임 변경 (이메일로 트랜잭션 내부에서 영속 엔티티 조회)
+    @Transactional(rollbackFor = Exception.class)
+    public void updateNickname(String email, String nickname) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(MemberException.MemberNotFoundException::new);
+        updateNickname(member, nickname);
     }
 
     // 닉네임 변경
@@ -112,6 +127,19 @@ public class MemberService {
         }
 
         member.changeNickname(nickname);
+        try {
+            memberRepository.save(member);
+        } catch (DataIntegrityViolationException e) {
+            throw new MemberException.ConflictNicknameException();
+        }
+    }
+
+    // 비밀번호 변경 (이메일로 트랜잭션 내부에서 영속 엔티티 조회)
+    @Transactional(rollbackFor = Exception.class)
+    public void updatePassword(String email, String currentPassword, String newPassword) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(MemberException.MemberNotFoundException::new);
+        updatePassword(member, currentPassword, newPassword);
     }
 
     // 비밀번호 변경

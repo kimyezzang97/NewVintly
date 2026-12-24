@@ -14,6 +14,10 @@ public interface BoardLikeJpaRepository extends JpaRepository<BoardLike, Long> {
 
     long deleteByBoardAndMember(Board board, Member member);
 
+    @Modifying
+    @Query(value = "INSERT IGNORE INTO board_like (board_id, member_id, created_at) VALUES (:boardId, :memberId, CURRENT_TIMESTAMP(6))", nativeQuery = true)
+    int insertIgnore(@Param("boardId") Long boardId, @Param("memberId") Long memberId);
+
     // 파생 쿼리(select 후 건별 delete) 대신 단일 delete 문으로 처리
     @Modifying
     @Query("DELETE FROM board_like bl WHERE bl.member = :member")

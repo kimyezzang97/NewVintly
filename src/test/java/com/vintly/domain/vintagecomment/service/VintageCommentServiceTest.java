@@ -8,6 +8,7 @@ import com.vintly.domain.vintage.repo.VintageRepository;
 import com.vintly.domain.vintagecomment.entity.VintageComment;
 import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.interfaces.vintagecomment.VintageCommentException;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -52,6 +53,23 @@ class VintageCommentServiceTest {
 
     private VintageComment createReplyComment(Long commentId, Long parentId, Member member, Vintage vintage) {
         return new VintageComment(commentId, vintage, member, parentId, "대댓글", "nickname");
+    }
+
+    @Nested
+    @DisplayName("댓글 등록")
+    class Create {
+
+        @Test
+        @DisplayName("존재하지 않는 빈티지 매장 ID에 댓글을 작성하면 EntityNotFoundException이 발생한다")
+        void shouldThrowWhenVintageNotFound() {
+            // Arrange
+            when(vintageRepository.findBasicInfoById(999L)).thenReturn(Optional.empty());
+
+            // Act & Assert
+            assertThatThrownBy(() -> vintageCommentService.create(999L, 10L, 0L, "댓글"))
+                    .isInstanceOf(EntityNotFoundException.class);
+            verify(vintageCommentRepository, never()).save(any());
+        }
     }
 
     @Nested

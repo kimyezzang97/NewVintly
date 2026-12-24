@@ -11,18 +11,15 @@ import com.vintly.interfaces.member.MemberException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -44,7 +41,7 @@ class MemberBlockServiceTest {
     }
 
     @Test
-    @DisplayName("차단하면 차단한 사람과 차단당한 사람이 저장된다.")
+    @DisplayName("차단하면 INSERT IGNORE로 차단한 사람과 차단당한 사람이 저장된다.")
     void blockSavesRelation() {
         // given
         Member blocker = member(BLOCKER_ID, "blockerNick");
@@ -57,10 +54,7 @@ class MemberBlockServiceTest {
         memberBlockService.block(BLOCKER_ID, BLOCKED_ID);
 
         // then
-        ArgumentCaptor<MemberBlock> captor = ArgumentCaptor.forClass(MemberBlock.class);
-        verify(memberBlockRepository).save(captor.capture());
-        assertThat(captor.getValue().getBlocker()).isSameAs(blocker);
-        assertThat(captor.getValue().getBlocked()).isSameAs(blocked);
+        verify(memberBlockRepository).insertIgnore(BLOCKER_ID, BLOCKED_ID);
     }
 
     @Test
@@ -73,21 +67,7 @@ class MemberBlockServiceTest {
         memberBlockService.block(BLOCKER_ID, BLOCKED_ID);
 
         // then
-        verify(memberBlockRepository, never()).save(any(MemberBlock.class));
-    }
-
-    @Test
-    @DisplayName("동시 요청으로 선체크를 통과해도 유니크 제약 위반은 조용히 넘어간다.")
-    void blockSwallowsConstraintViolation() {
-        // given
-        given(memberBlockRepository.existsByBlockerIdAndBlockedId(BLOCKER_ID, BLOCKED_ID)).willReturn(false);
-        given(memberRepository.findById(BLOCKER_ID)).willReturn(Optional.of(member(BLOCKER_ID, "blockerNick")));
-        given(memberRepository.findById(BLOCKED_ID)).willReturn(Optional.of(member(BLOCKED_ID, "blockedNick")));
-        given(memberBlockRepository.save(any(MemberBlock.class)))
-                .willThrow(new DataIntegrityViolationException("uk_member_block_blocker_blocked"));
-
-        // when & then - 결과가 "차단됨"으로 같으므로 예외를 밖으로 내보내지 않는다
-        memberBlockService.block(BLOCKER_ID, BLOCKED_ID);
+        verify(memberBlockRepository, never()).insertIgnore(anyLong(), anyLong());
     }
 
     @Test
@@ -99,7 +79,7 @@ class MemberBlockServiceTest {
         assertThatThrownBy(() -> memberBlockService.block(BLOCKER_ID, BLOCKER_ID))
                 .isInstanceOf(MemberBlockException.SelfBlockException.class);
 
-        verify(memberBlockRepository, never()).save(any(MemberBlock.class));
+        verify(memberBlockRepository, never()).insertIgnore(anyLong(), anyLong());
     }
 
     @Test
@@ -113,7 +93,7 @@ class MemberBlockServiceTest {
         assertThatThrownBy(() -> memberBlockService.block(BLOCKER_ID, BLOCKED_ID))
                 .isInstanceOf(MemberException.MemberNotFoundException.class);
 
-        verify(memberBlockRepository, never()).save(any(MemberBlock.class));
+        verify(memberBlockRepository, never()).insertIgnore(anyLong(), anyLong());
     }
 
     @Test

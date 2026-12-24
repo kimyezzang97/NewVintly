@@ -79,6 +79,9 @@ mail:
 company:
   base-url: ${COMPANY_BASE_URL:https://vintly.co.kr}
 
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://vintly.co.kr}
+
 storage:
   type: ${STORAGE_TYPE:local}
   local:
@@ -142,6 +145,9 @@ mail:
 
 company:
   base-url: ${COMPANY_BASE_URL}
+
+cors:
+  allowed-origins: ${CORS_ALLOWED_ORIGINS:https://kimyezzang.synology.me,http://localhost:3000,http://localhost:5173,http://localhost:8080}
 
 storage:
   type: ${STORAGE_TYPE:local}

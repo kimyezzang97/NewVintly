@@ -1,16 +1,16 @@
 package com.vintly.interfaces.filter.jwt;
 
-import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.service.CustomUserDetails;
+import com.vintly.infra.config.jwt.JWTUtil;
 import io.jsonwebtoken.Claims;
 import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.JwtException;
-import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -21,9 +21,16 @@ import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Date;
+import java.util.Set;
 
 @Slf4j
 public class JWTFilter extends OncePerRequestFilter {
+
+    private static final Set<String> SKIP_EXACT_PATHS = Set.of(
+            "/login",
+            "/logout",
+            "/api/v1/members/join"
+    );
 
     private final JWTUtil jwtUtil;
 
@@ -31,21 +38,32 @@ public class JWTFilter extends OncePerRequestFilter {
         this.jwtUtil = jwtUtil;
     }
 
+    /**
+     * 로그인·로그아웃·재발급·이메일 인증·회원가입 경로는 만료된 access 헤더가 남아 있어도 차단하지 않는다.
+     */
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        String uri = request.getRequestURI();
+        if (uri == null) {
+            return false;
+        }
+        return SKIP_EXACT_PATHS.contains(uri) || uri.startsWith("/api/v1/auth/");
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws ServletException, IOException {
-
-        // 헤더에서 access 키에 담긴 토큰을 꺼냄
         String accessToken = request.getHeader("access");
 
-        // 토큰이 없다면 다음 필터로 넘김
-        if (accessToken == null){
+        // 토큰이 없거나 공백뿐이면 다음 필터로 넘김
+        if (accessToken == null || accessToken.isBlank()) {
             filterChain.doFilter(request, response);
-            return ;
+            return;
         }
 
-        // 토큰 만료 여부 확인, 만료시 401
+        // 1회 파싱으로 서명·만료·클레임을 한 번에 검증
+        Claims claims;
         try {
-            jwtUtil.isExpired(accessToken);
+            claims = jwtUtil.parseClaims(accessToken);
         } catch (ExpiredJwtException e) {
             log.warn("access token expired - URI: {}, IP: {}, {}",
                     request.getRequestURI(), request.getRemoteAddr(), describeExpiredToken(e));
@@ -57,21 +75,22 @@ public class JWTFilter extends OncePerRequestFilter {
             return;
         }
 
-        // 토큰이 access 인지 확인 (발급시 페이로드에 명시)
-        String category = jwtUtil.getCategory(accessToken);
-
-        if (!category.equals("access")) {
+        String category = claims.get("category", String.class);
+        if (!"access".equals(category)) {
             log.warn("invalid access token (category: {}) - URI: {}, IP: {}", category, request.getRequestURI(), request.getRemoteAddr());
             sendUnauthorized(response, "invalid access token");
             return;
         }
 
-        // username, role 값을 획득
-        String username = jwtUtil.getUsername(accessToken);
-        String role = jwtUtil.getRole(accessToken);
-        Long memberId   = jwtUtil.getMemberId(accessToken);  // ← claim에서 꺼내기
+        String username = claims.get("username", String.class);
+        String role = claims.get("role", String.class);
+        Long memberId = claims.get("memberId", Long.class);
+        if (username == null || role == null || memberId == null) {
+            log.warn("invalid access token (missing claims) - URI: {}, IP: {}", request.getRequestURI(), request.getRemoteAddr());
+            sendUnauthorized(response, "invalid access token");
+            return;
+        }
 
-        // email, role 만 생성
         Member member = new Member(memberId, username, null, null,
                 null, role, null, null, null);
 
@@ -83,13 +102,6 @@ public class JWTFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * 거절된 토큰이 "누구의, 얼마나 지난" 것인지 남긴다.
-     *
-     * <p>URI와 IP만으로는 정상 만료(수명 30분 경과)인지, 클라이언트가 예전 토큰을 계속 재사용하는지,
-     * 서버 시계가 어긋난 건지 구분할 수 없다. 경과 시간이 그 판단의 근거가 된다.
-     * ExpiredJwtException은 만료된 토큰의 클레임을 그대로 들고 있어 추가 파싱이 필요 없다.
-     */
     private String describeExpiredToken(ExpiredJwtException e) {
         Claims claims = e.getClaims();
         if (claims == null) {

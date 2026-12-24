@@ -74,14 +74,31 @@ public class Vintage extends BaseEntity {
         this.vintageImageId = newThumbnailId;
     }
 
-    // 매장 정보 수정
+    // 대표 이미지 해제 (모든 이미지 삭제 시)
+    public void clearThumbnail() {
+        this.vintageImageId = null;
+    }
+
+    // 매장 정보 수정 (부분 PATCH 요청에서 누락된 null 필드는 기존 값을 유지한다)
     public void updateInfo(String name, String state, String district, String detailAddr,
                            BigDecimal lat, BigDecimal lon) {
-        this.name = name;
-        this.state = state;
-        this.district = district;
-        this.detailAddr = detailAddr;
-        this.lat = lat;
-        this.lon = lon;
+        if (name != null) {
+            this.name = name;
+        }
+        if (state != null) {
+            this.state = state;
+        }
+        if (district != null) {
+            this.district = district;
+        }
+        if (detailAddr != null) {
+            this.detailAddr = detailAddr;
+        }
+        if (lat != null) {
+            this.lat = lat;
+        }
+        if (lon != null) {
+            this.lon = lon;
+        }
     }
 }

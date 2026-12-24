@@ -15,8 +15,8 @@ import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
@@ -31,7 +31,6 @@ import java.util.regex.Pattern;
 @ConditionalOnProperty(name = "storage.type", havingValue = "local")
 public class LocalImgService implements ImgService {
 
-    private static final Pattern EXTENSION_PATTERN = Pattern.compile("^\\.[a-z0-9]{1,10}$");
     private static final Pattern SAFE_PATH_SEGMENT = Pattern.compile("^[a-zA-Z0-9_-]+$");
     private static final DateTimeFormatter FILE_TIME_FORMAT = DateTimeFormatter.ofPattern("yyyyMMdd_HHmmss_");
 
@@ -49,9 +48,27 @@ public class LocalImgService implements ImgService {
     @Override
     public List<String> uploadImgList(List<MultipartFile> images, String path) {
         validatePathSegment(path);
-        return images.stream()
-                .map(image -> uploadSingleImage(image, path))
+        if (images == null || images.isEmpty()) {
+            return List.of();
+        }
+
+        // 모든 파일을 저장 전 먼저 검증해 부분 업로드 실패를 최소화한다.
+        List<ImageFileValidator.ValidatedImage> validatedList = images.stream()
+                .map(ImageFileValidator::validate)
                 .toList();
+
+        List<String> uploadedUrls = new ArrayList<>(images.size());
+        try {
+            for (int i = 0; i < images.size(); i++) {
+                uploadedUrls.add(uploadSingleImage(images.get(i), validatedList.get(i), path));
+            }
+            return uploadedUrls;
+        } catch (RuntimeException e) {
+            if (!uploadedUrls.isEmpty()) {
+                deleteImgList(uploadedUrls);
+            }
+            throw e;
+        }
     }
 
     @Override
@@ -72,9 +89,8 @@ public class LocalImgService implements ImgService {
         }
     }
 
-    private String uploadSingleImage(MultipartFile image, String path) {
-        String extension = extractExtension(image.getOriginalFilename());
-        String relativeKey = buildFileName(path, extension);
+    private String uploadSingleImage(MultipartFile image, ImageFileValidator.ValidatedImage validated, String path) {
+        String relativeKey = buildFileName(path, validated.extension());
         Path targetPath = resolveSafePath(relativeKey);
 
         try {
@@ -115,19 +131,6 @@ public class LocalImgService implements ImgService {
         if (path == null || !SAFE_PATH_SEGMENT.matcher(path).matches()) {
             throw new IllegalArgumentException("허용되지 않은 업로드 디렉터리 경로입니다: " + path);
         }
-    }
-
-    private String extractExtension(String originalFilename) {
-        return Optional.ofNullable(originalFilename)
-                .map(name -> {
-                    int dotIndex = name.lastIndexOf('.');
-                    if (dotIndex < 0 || dotIndex == name.length() - 1) {
-                        return "";
-                    }
-                    String ext = name.substring(dotIndex).toLowerCase();
-                    return EXTENSION_PATTERN.matcher(ext).matches() ? ext : "";
-                })
-                .orElse("");
     }
 
     private String buildFileName(String path, String extension) {

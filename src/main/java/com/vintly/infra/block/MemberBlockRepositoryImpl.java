@@ -28,6 +28,11 @@ public class MemberBlockRepositoryImpl implements MemberBlockRepository {
     }
 
     @Override
+    public void insertIgnore(Long blockerId, Long blockedId) {
+        jpaRepository.insertIgnore(blockerId, blockedId);
+    }
+
+    @Override
     public boolean existsByBlockerIdAndBlockedId(Long blockerId, Long blockedId) {
         return jpaRepository.existsByBlockerMemberIdAndBlockedMemberId(blockerId, blockedId);
     }

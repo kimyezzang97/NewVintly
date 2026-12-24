@@ -26,7 +26,10 @@ import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpMethod;
 import java.util.Arrays;
+import java.util.List;
 
 @Configuration // Configuration 등록하기
 @EnableWebSecurity // 스프링 시큐리티 필터가 스프링 필터체인에 등록이 된다.
@@ -36,13 +39,19 @@ public class SecurityConfig {
     private final JWTUtil jwtUtil;
     private final MemberRepository memberRepository;
     private final StringRedisTemplate redisTemplate;
+    private final List<String> allowedOrigins;
 
     public SecurityConfig(AuthenticationConfiguration authenticationConfiguration, JWTUtil jwtUtil,
-                          MemberRepository memberRepository, StringRedisTemplate redisTemplate) {
+                          MemberRepository memberRepository, StringRedisTemplate redisTemplate,
+                          @Value("${cors.allowed-origins:http://localhost:3000,http://localhost:8080}") List<String> allowedOrigins) {
         this.authenticationConfiguration = authenticationConfiguration;
         this.jwtUtil = jwtUtil;
         this.memberRepository = memberRepository;
         this.redisTemplate = redisTemplate;
+        this.allowedOrigins = allowedOrigins.stream()
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toList();
     }
 
     @Bean
@@ -74,6 +83,9 @@ public class SecurityConfig {
                                 .requestMatchers("/error").permitAll()
                                 // ADMIN 전용
                                 .requestMatchers("/admin").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.POST, "/api/v1/vintages").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.PATCH, "/api/v1/vintages/{id}").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.DELETE, "/api/v1/vintages/{id}").hasRole("ADMIN")
                                 // 나머지는 인증 필수
                                 .anyRequest().authenticated()
                 )
@@ -126,12 +138,12 @@ public class SecurityConfig {
                 .requestMatchers(PathRequest.toH2Console());
     }
 
-    // CORS 설정
+    // CORS 설정 (와일드카드 '*' 금지 — 신뢰 Origin 화이트리스트만 허용)
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
         CorsConfiguration corsConfiguration = new CorsConfiguration();
-        corsConfiguration.setAllowedOriginPatterns(Arrays.asList("*")); // 전체 URL 허용
-        corsConfiguration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+        corsConfiguration.setAllowedOriginPatterns(allowedOrigins);
+        corsConfiguration.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
         corsConfiguration.setAllowedHeaders(Arrays.asList("*"));
         corsConfiguration.setExposedHeaders(Arrays.asList("access", "Cache-Control", "Content-Type"));
         corsConfiguration.setAllowCredentials(true); // 쿠키 인증 허용

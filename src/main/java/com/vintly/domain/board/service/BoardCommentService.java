@@ -11,6 +11,7 @@ import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.interfaces.block.MemberBlockException;
 import com.vintly.interfaces.board.BoardCommentException;
+import com.vintly.interfaces.board.BoardException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -33,7 +34,8 @@ public class BoardCommentService {
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(Long boardId, Long memberId, Long parentId, String content) {
-        Board boardRef = boardRepository.getReferenceById(boardId);
+        Board boardRef = boardRepository.findById(boardId)
+                .orElseThrow(BoardException.BoardNotFoundException::new);
         var memberRef = memberRepository.findById(memberId)
                 .orElseThrow(MemberException.MemberNotFoundException::new);
 
@@ -81,10 +83,22 @@ public class BoardCommentService {
 
     @Transactional(rollbackFor = Exception.class)
     public void update(Long commentId, Long memberId, String content) {
+        update(null, commentId, memberId, content);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void update(Long boardId, Long commentId, Long memberId, String content) {
+        memberRepository.findById(memberId)
+                .orElseThrow(MemberException.MemberNotFoundException::new);
+
         BoardComment comment = boardCommentRepository.findById(commentId)
                 .orElseThrow(BoardCommentException.CommentNotFoundException::new);
 
-        if (!comment.getMember().getMemberId().equals(memberId)) {
+        if (boardId != null && !comment.getBoard().getBoardId().equals(boardId)) {
+            throw new BoardCommentException.CommentNotFoundException();
+        }
+
+        if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
             throw new BoardCommentException.CommentNotOwnedException();
         }
 
@@ -98,10 +112,22 @@ public class BoardCommentService {
 
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long commentId, Long memberId) {
+        delete(null, commentId, memberId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long boardId, Long commentId, Long memberId) {
+        memberRepository.findById(memberId)
+                .orElseThrow(MemberException.MemberNotFoundException::new);
+
         BoardComment comment = boardCommentRepository.findById(commentId)
                 .orElseThrow(BoardCommentException.CommentNotFoundException::new);
 
-        if (!comment.getMember().getMemberId().equals(memberId)) {
+        if (boardId != null && !comment.getBoard().getBoardId().equals(boardId)) {
+            throw new BoardCommentException.CommentNotFoundException();
+        }
+
+        if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
             throw new BoardCommentException.CommentNotOwnedException();
         }
 

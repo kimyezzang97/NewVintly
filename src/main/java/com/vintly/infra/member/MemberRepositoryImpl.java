@@ -44,7 +44,7 @@ public class MemberRepositoryImpl implements MemberRepository {
 
     @Override
     public Member save(Member member) {
-        return memberJpaRepository.save(member);
+        return memberJpaRepository.saveAndFlush(member);
     }
 
     @Override

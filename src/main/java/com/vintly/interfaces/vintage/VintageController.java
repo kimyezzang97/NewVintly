@@ -4,6 +4,7 @@ import com.vintly.application.vintage.VintageFacade;
 import com.vintly.domain.vintage.service.VintageService;
 import com.vintly.infra.config.swagger.api.SwaggerVintageApi;
 import com.vintly.interfaces.presentation.ApiResponse;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
@@ -25,7 +26,7 @@ public class VintageController implements SwaggerVintageApi {
 
     // 빈티지 매장 등록
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    public ApiResponse<?> createVintage(@ModelAttribute VintageRequest.CreateVintage createVintage){
+    public ApiResponse<?> createVintage(@Valid @ModelAttribute VintageRequest.CreateVintage createVintage){
         vintageFacade.createVintage(createVintage);
 
         return new ApiResponse<>(true, 200, "빈티지 매장 등록에 성공하였습니다.", null);
@@ -46,8 +47,8 @@ public class VintageController implements SwaggerVintageApi {
     }
 
     // 빈티지 매장 수정 (PATCH)
-    @PatchMapping("/{id}")
-    public ApiResponse<?> updateVintage(@PathVariable Long id, @ModelAttribute VintageRequest.UpdateVintage request) {
+    @PatchMapping(value = "/{id}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<?> updateVintage(@PathVariable Long id, @Valid @ModelAttribute VintageRequest.UpdateVintage request) {
 
         vintageFacade.updateVintage(id, request);
         return new ApiResponse<>(true, 200, "", "");
@@ -62,7 +63,8 @@ public class VintageController implements SwaggerVintageApi {
 
     // 빈티지 매장 지역으로 검색 ex) 시(도)/시(구)
     @GetMapping("/search")
-    public ApiResponse<?> searchByLocation(@RequestParam String state, @RequestParam String district) {
+    public ApiResponse<?> searchByLocation(@RequestParam(required = false) String state,
+                                           @RequestParam(required = false) String district) {
 
         return new ApiResponse<>(true, 200, "", vintageService.findByLocation(state, district));
     }

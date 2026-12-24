@@ -111,6 +111,8 @@ class MemberWithdrawIntegrationTest extends TestContainerConfig {
                 + "DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
         jdbcTemplate.execute("ALTER TABLE board_comment MODIFY COLUMN updated_at DATETIME(6) NOT NULL "
                 + "DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
+        jdbcTemplate.execute("ALTER TABLE vintage_comment MODIFY COLUMN updated_at DATETIME(6) NOT NULL "
+                + "DEFAULT CURRENT_TIMESTAMP(6) ON UPDATE CURRENT_TIMESTAMP(6)");
     }
 
     /** Redis는 롤백되지 않으므로 직접 정리한다. */
@@ -201,6 +203,8 @@ class MemberWithdrawIntegrationTest extends TestContainerConfig {
         LocalDateTime boardUpdatedAt = timestamp("SELECT updated_at FROM board WHERE board_id = ?", f.boardId());
         LocalDateTime commentUpdatedAt =
                 timestamp("SELECT updated_at FROM board_comment WHERE board_comment_id = ?", f.boardCommentId());
+        LocalDateTime vintageCommentUpdatedAt =
+                timestamp("SELECT updated_at FROM vintage_comment WHERE vintage_comment_id = ?", f.vintageCommentId());
 
         // Act
         memberService.withdrawMember(load(f), PASSWORD);
@@ -211,6 +215,8 @@ class MemberWithdrawIntegrationTest extends TestContainerConfig {
                 .isEqualTo(boardUpdatedAt);
         assertThat(timestamp("SELECT updated_at FROM board_comment WHERE board_comment_id = ?", f.boardCommentId()))
                 .isEqualTo(commentUpdatedAt);
+        assertThat(timestamp("SELECT updated_at FROM vintage_comment WHERE vintage_comment_id = ?", f.vintageCommentId()))
+                .isEqualTo(vintageCommentUpdatedAt);
     }
 
     @Test

@@ -2,7 +2,8 @@ package com.vintly.interfaces.filter.jwt;
 
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.util.RefreshCookieUtil;
-import io.jsonwebtoken.ExpiredJwtException;
+import io.jsonwebtoken.Claims;
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.ServletRequest;
@@ -11,12 +12,20 @@ import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.filter.GenericFilterBean;
 
 import java.io.IOException;
+import java.util.List;
 
 public class CustomLogoutFilter extends GenericFilterBean {
+
+    // 현재 Redis에 저장된 refresh 토큰과 요청 토큰이 일치할 때만 삭제해 구토큰의 타 세션 로그아웃 악용을 막는다.
+    private static final DefaultRedisScript<Long> DELETE_IF_MATCH_SCRIPT = new DefaultRedisScript<>(
+            "if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end",
+            Long.class
+    );
 
     private final JWTUtil jwtUtil;
     private final StringRedisTemplate redisTemplate;
@@ -32,55 +41,50 @@ public class CustomLogoutFilter extends GenericFilterBean {
     }
 
     private void doFilter(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain) throws IOException, ServletException {
-
-        // 요청 경로 및 메서드 확인
         if (!"/logout".equals(request.getRequestURI()) || !"POST".equalsIgnoreCase(request.getMethod())) {
             filterChain.doFilter(request, response);
             return;
         }
 
-        // refresh 토큰 가져오기 (쿠키가 없을 경우 NPE 방지)
         String refresh = null;
         Cookie[] cookies = request.getCookies();
-        if(cookies != null){
+        if (cookies != null) {
             for (Cookie cookie : cookies) {
-                if (cookie.getName().equals("refresh")) {
+                if ("refresh".equals(cookie.getName())) {
                     refresh = cookie.getValue();
-                    break; // 더 이상 반복할 필요 없음
+                    break;
                 }
             }
         }
 
-        // refresh 토큰이 없으면 400 반환
-        if (refresh == null) {
+        if (refresh == null || refresh.isBlank()) {
+            response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return;
         }
 
-        // refresh 토큰 만료 여부 확인
+        Claims claims;
         try {
-            jwtUtil.isExpired(refresh);
-        } catch (ExpiredJwtException e) {
-            // 400
+            claims = jwtUtil.parseClaims(refresh);
+        } catch (JwtException | IllegalArgumentException e) {
+            // 만료·변조 토큰이어도 브라우저의 잔여 refresh 쿠키는 반드시 정리한다.
+            response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return;
         }
 
-        // 토큰이 refresh 인지 확인 (발급시 페이로드에 명시)
-        String category = jwtUtil.getCategory(refresh);
-        if (!category.equals("refresh")) {
-            response.setStatus(HttpServletResponse.SC_BAD_REQUEST); // 400 code
+        String category = claims.get("category", String.class);
+        String username = claims.get("username", String.class);
+        if (!"refresh".equals(category) || username == null || username.isBlank()) {
+            response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
+            response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             return;
         }
 
-        // [로그아웃] redis - refresh token 제거
-        String redisKey = "refresh:" + jwtUtil.getUsername(refresh);
-        //System.out.println(redisKey);
-        redisTemplate.delete(redisKey);
+        String redisKey = "refresh:" + username;
+        redisTemplate.execute(DELETE_IF_MATCH_SCRIPT, List.of(redisKey), refresh);
 
-        //Refresh 토큰 Cookie 삭제 (발급 때와 속성이 같아야 브라우저가 실제로 지운다)
         response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
-        response.setStatus(HttpServletResponse.SC_OK); // 200
+        response.setStatus(HttpServletResponse.SC_OK);
     }
-
 }

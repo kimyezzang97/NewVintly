@@ -15,6 +15,6 @@ public interface VintageCommentJpaRepository extends JpaRepository<VintageCommen
     void deleteAllByParentCommentId(Long parentCommentId);
 
     @Modifying
-    @Query("UPDATE vintage_comment vc SET vc.member = null, vc.authorNickname = :deletedNickname WHERE vc.member = :member")
+    @Query("UPDATE vintage_comment vc SET vc.member = null, vc.authorNickname = :deletedNickname, vc.updatedAt = vc.updatedAt WHERE vc.member = :member")
     void anonymizeMemberInComments(@Param("member") Member member, @Param("deletedNickname") String deletedNickname);
 }

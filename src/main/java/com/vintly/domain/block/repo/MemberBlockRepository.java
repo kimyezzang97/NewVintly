@@ -8,6 +8,8 @@ public interface MemberBlockRepository {
 
     MemberBlock save(MemberBlock memberBlock);
 
+    void insertIgnore(Long blockerId, Long blockedId);
+
     boolean existsByBlockerIdAndBlockedId(Long blockerId, Long blockedId);
 
     // 내 차단 목록. 닉네임을 함께 쓰므로 구현체에서 fetch join 한다

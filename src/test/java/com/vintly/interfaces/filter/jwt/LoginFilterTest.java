@@ -11,6 +11,7 @@ import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -22,7 +23,7 @@ import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 
-import java.util.Optional;
+import java.nio.charset.StandardCharsets;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -59,7 +60,6 @@ class LoginFilterTest {
 
         when(jwtUtil.createJwt("access", email, "ROLE_USER", 1L, 1_800_000L)).thenReturn("access-token");
         when(jwtUtil.createJwt("refresh", email, "ROLE_USER", 1L, 259_200_000L)).thenReturn("refresh-token");
-        when(memberRepository.findByEmail(email)).thenReturn(Optional.of(member));
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 
         LoginFilter loginFilter = new LoginFilter(authenticationManager, jwtUtil, memberRepository, redisTemplate);
@@ -69,7 +69,8 @@ class LoginFilterTest {
         // Act
         loginFilter.successfulAuthentication(request, response, null, authentication);
 
-        // Assert
+        // Assert — 이미 인증된 principal 정보를 사용하므로 추가 DB 조회가 없어야 한다
+        verifyNoInteractions(memberRepository);
         verify(valueOperations).set("refresh:" + email, "refresh-token", 259_200_000L, TimeUnit.MILLISECONDS);
 
         assertThat(response.getStatus()).isEqualTo(200);
@@ -103,6 +104,25 @@ class LoginFilterTest {
         Cookie refreshCookie = findCookie(response, "refresh");
         assertThat(refreshCookie).isNotNull();
         assertThat(refreshCookie.getMaxAge()).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("로그인 JSON에서 username/password 필드가 누락되면 문자열 'null' 대신 빈 문자열로 인증을 시도한다.")
+    void attemptAuthentication_nullFieldsBecomeEmptyString() {
+        // Arrange
+        LoginFilter loginFilter = new LoginFilter(authenticationManager, jwtUtil, memberRepository, redisTemplate);
+        MockHttpServletRequest request = new MockHttpServletRequest("POST", "/login");
+        request.setContent("{}".getBytes(StandardCharsets.UTF_8));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Act
+        loginFilter.attemptAuthentication(request, response);
+
+        // Assert
+        ArgumentCaptor<Authentication> captor = ArgumentCaptor.forClass(Authentication.class);
+        verify(authenticationManager).authenticate(captor.capture());
+        assertThat(captor.getValue().getPrincipal()).isEqualTo("");
+        assertThat(captor.getValue().getCredentials()).isEqualTo("");
     }
 
     private Cookie findCookie(MockHttpServletResponse response, String name) {

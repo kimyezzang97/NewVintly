@@ -16,11 +16,14 @@ server {
 
     # 정적 이미지 서빙 (https://vintly.co.kr/images/...)
     # 파일명에 타임스탬프+UUID가 포함되어 불변이므로 장기 브라우저 캐시 허용
+    # nosniff + sandbox CSP로 동일 출처 스크립트 실행(Stored XSS) 방어 심층화
     location /images/ {
         alias /var/www/vintly-prd/uploads/images/;
         access_log off;
         expires 365d;
-        add_header Cache-Control "public, max-age=31536000, immutable";
+        add_header Cache-Control "public, max-age=31536000, immutable" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Content-Security-Policy "default-src 'none'; sandbox" always;
         try_files $uri =404;
     }
 

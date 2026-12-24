@@ -29,14 +29,14 @@ public class BoardCommentController implements SwaggerBoardCommentApi {
     public ApiResponse<?> updateComment(@PathVariable Long boardId,
                                         @PathVariable Long commentId,
                                         @Valid @RequestBody BoardCommentRequest.Update req) {
-        boardCommentService.update(commentId, SecurityUtil.getCurrentMemberId(), req.comment());
+        boardCommentService.update(boardId, commentId, SecurityUtil.getCurrentMemberId(), req.comment());
         return new ApiResponse<>(true, 200, "댓글이 수정되었습니다.", null);
     }
 
     @DeleteMapping("/{commentId}")
     public ApiResponse<?> deleteComment(@PathVariable Long boardId,
                                         @PathVariable Long commentId) {
-        boardCommentService.delete(commentId, SecurityUtil.getCurrentMemberId());
+        boardCommentService.delete(boardId, commentId, SecurityUtil.getCurrentMemberId());
         return new ApiResponse<>(true, 200, "댓글이 삭제되었습니다.", null);
     }
 }

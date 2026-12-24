@@ -39,6 +39,10 @@ public class CustomUserDetails implements UserDetails {
         return member.getMemberId();
     }
 
+    public String getNickname() {
+        return member.getNickname();
+    }
+
     // 계정이 막히지 않았다 : true
     @Override
     public boolean isAccountNonExpired() {
