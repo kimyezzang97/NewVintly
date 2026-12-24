@@ -14,6 +14,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.ValueOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -23,10 +24,11 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
@@ -104,17 +106,19 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("재발급 시 로그인과 동일하게 access는 30분, refresh는 3일짜리로 발급되고 쿠키 Max-Age도 3일이다.")
+    @DisplayName("재발급 시 로그인과 동일하게 access는 30분, refresh는 3일짜리로 발급되고 Redis CAS로 원자 교체된다.")
+    @SuppressWarnings("unchecked")
     void reissueUsesSameTokenLifetimeAsLogin() {
         // Arrange
         String refresh = jwtUtil.createJwt("refresh", EMAIL, ROLE, MEMBER_ID, 259_200_000L);
         String redisKey = "refresh:" + EMAIL;
         Member activeMember = createMember(Use.Y, ROLE, null, LocalDateTime.now().minusDays(1));
 
-        when(redisTemplate.hasKey(redisKey)).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(redisKey)).thenReturn(refresh);
         when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.of(activeMember));
+        when(redisTemplate.execute(any(RedisScript.class), eq(List.of(redisKey)), eq(refresh), anyString(), eq("259200000")))
+                .thenReturn(1L);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie("refresh", refresh));
@@ -125,6 +129,7 @@ class AuthServiceTest {
 
         // Assert
         assertThat(response.getStatus()).isEqualTo(200);
+        verify(redisTemplate, never()).hasKey(anyString());
 
         String newAccess = response.getHeader("access");
         assertThat(newAccess).isNotNull();
@@ -143,7 +148,35 @@ class AuthServiceTest {
                 .contains("Secure")
                 .contains("HttpOnly");
 
-        verify(valueOperations).set(eq(redisKey), anyString(), eq(259_200_000L), eq(TimeUnit.MILLISECONDS));
+        verify(redisTemplate).execute(any(RedisScript.class), eq(List.of(redisKey)), eq(refresh), eq(newRefresh), eq("259200000"));
+    }
+
+    @Test
+    @DisplayName("동시 재발급 경합으로 Redis CAS 교체에 실패하면 401을 반환하고 세션을 폐기한다.")
+    @SuppressWarnings("unchecked")
+    void reissueRejectsWhenAtomicSwapFails() {
+        // Arrange
+        String refresh = jwtUtil.createJwt("refresh", EMAIL, ROLE, MEMBER_ID, 259_200_000L);
+        String redisKey = "refresh:" + EMAIL;
+        Member activeMember = createMember(Use.Y, ROLE, null, LocalDateTime.now().minusDays(1));
+
+        when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+        when(valueOperations.get(redisKey)).thenReturn(refresh);
+        when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.of(activeMember));
+        when(redisTemplate.execute(any(RedisScript.class), eq(List.of(redisKey)), eq(refresh), anyString(), eq("259200000")))
+                .thenReturn(0L);
+
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setCookies(new Cookie("refresh", refresh));
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        // Act
+        var result = authService.reissue(request, response);
+
+        // Assert
+        assertThat(result.getStatusCode().value()).isEqualTo(401);
+        verify(redisTemplate).delete(redisKey);
+        assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
     }
 
     @Test
@@ -154,7 +187,6 @@ class AuthServiceTest {
         String redisKey = "refresh:" + EMAIL;
         Member bannedMember = createMember(Use.X, ROLE, null, LocalDateTime.now().minusDays(2));
 
-        when(redisTemplate.hasKey(redisKey)).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(redisKey)).thenReturn(refresh);
         when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.of(bannedMember));
@@ -179,7 +211,6 @@ class AuthServiceTest {
         String refresh = jwtUtil.createJwt("refresh", EMAIL, ROLE, MEMBER_ID, 259_200_000L);
         String redisKey = "refresh:" + EMAIL;
 
-        when(redisTemplate.hasKey(redisKey)).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(redisKey)).thenReturn(refresh);
         when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.empty());
@@ -199,16 +230,18 @@ class AuthServiceTest {
 
     @Test
     @DisplayName("권한이 강등된 회원이 기존 ADMIN refresh 토큰으로 재발급하면 DB의 최신 권한(ROLE_USER)으로 발급된다.")
+    @SuppressWarnings("unchecked")
     void reissueUsesLatestRoleFromDatabase() {
         // Arrange
         String oldAdminRefresh = jwtUtil.createJwt("refresh", EMAIL, "ROLE_ADMIN", MEMBER_ID, 259_200_000L);
         String redisKey = "refresh:" + EMAIL;
         Member demotedMember = createMember(Use.Y, "ROLE_USER", null, LocalDateTime.now().minusDays(2));
 
-        when(redisTemplate.hasKey(redisKey)).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(redisKey)).thenReturn(oldAdminRefresh);
         when(memberRepository.findByEmail(EMAIL)).thenReturn(Optional.of(demotedMember));
+        when(redisTemplate.execute(any(RedisScript.class), eq(List.of(redisKey)), eq(oldAdminRefresh), anyString(), eq("259200000")))
+                .thenReturn(1L);
 
         MockHttpServletRequest request = new MockHttpServletRequest();
         request.setCookies(new Cookie("refresh", oldAdminRefresh));
@@ -241,7 +274,7 @@ class AuthServiceTest {
     }
 
     @Test
-    @DisplayName("만료된 refresh 토큰이면 401을 반환한다.")
+    @DisplayName("만료된 refresh 토큰이면 401을 반환하고 쿠키를 만료한다.")
     void reissueFailsWhenRefreshTokenExpired() {
         // Arrange
         String expiredRefresh = jwtUtil.createJwt("refresh", EMAIL, ROLE, MEMBER_ID, -1_000L);
@@ -254,6 +287,7 @@ class AuthServiceTest {
 
         // Assert
         assertThat(result.getStatusCode().value()).isEqualTo(401);
+        assertThat(response.getHeader(HttpHeaders.SET_COOKIE)).contains("Max-Age=0");
     }
 
     @Test
@@ -279,7 +313,6 @@ class AuthServiceTest {
         String refresh = jwtUtil.createJwt("refresh", EMAIL, ROLE, MEMBER_ID, 259_200_000L);
         String redisKey = "refresh:" + EMAIL;
 
-        when(redisTemplate.hasKey(redisKey)).thenReturn(true);
         when(redisTemplate.opsForValue()).thenReturn(valueOperations);
         when(valueOperations.get(redisKey)).thenReturn("different-token");
 

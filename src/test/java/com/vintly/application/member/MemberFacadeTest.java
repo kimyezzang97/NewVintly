@@ -67,4 +67,16 @@ class MemberFacadeTest {
         );
         Mockito.verify(authService, Mockito.never()).deleteRefreshToken(ArgumentMatchers.any());
     }
+
+    @Test
+    @DisplayName("비밀번호 변경 시 비밀번호를 갱신한 뒤 기존 refresh 토큰을 폐기한다.")
+    void changePasswordUpdatesPasswordAndRevokesRefreshToken() {
+        // Act
+        memberFacade.changePassword(EMAIL, "oldPw123!", "newPw123!");
+
+        // Assert
+        InOrder inOrder = Mockito.inOrder(memberService, authService);
+        inOrder.verify(memberService).updatePassword(EMAIL, "oldPw123!", "newPw123!");
+        inOrder.verify(authService).deleteRefreshToken(EMAIL);
+    }
 }

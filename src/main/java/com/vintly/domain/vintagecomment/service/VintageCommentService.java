@@ -81,16 +81,24 @@ public class VintageCommentService {
             newComment = vintageCommentRepository.save(VintageComment.createReply(vintageRef, memberRef, parentCommentId, comment));
         }
 
-        VintageComment saved = vintageCommentRepository.save(newComment);
-        return saved.getVintageCommentId();
+        return newComment.getVintageCommentId();
     }
 
 
     // 댓글 수정 (본인 댓글만 수정 가능)
     @Transactional(rollbackFor = Exception.class)
     public void update(Long commentId, Long memberId, String content) {
+        update(null, commentId, memberId, content);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void update(Long vintageId, Long commentId, Long memberId, String content) {
         VintageComment comment = vintageCommentRepository.findById(commentId)
                 .orElseThrow(VintageCommentException.CommentNotFoundException::new);
+
+        if (vintageId != null && !comment.getVintage().getVintageId().equals(vintageId)) {
+            throw new VintageCommentException.CommentNotFoundException();
+        }
 
         if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
             throw new VintageCommentException.CommentNotOwnedException();
@@ -102,8 +110,17 @@ public class VintageCommentService {
     // 댓글 삭제 (본인 댓글만 삭제 가능, 부모 댓글 삭제 시 대댓글도 함께 삭제)
     @Transactional(rollbackFor = Exception.class)
     public void delete(Long commentId, Long memberId) {
+        delete(null, commentId, memberId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void delete(Long vintageId, Long commentId, Long memberId) {
         VintageComment comment = vintageCommentRepository.findById(commentId)
                 .orElseThrow(VintageCommentException.CommentNotFoundException::new);
+
+        if (vintageId != null && !comment.getVintage().getVintageId().equals(vintageId)) {
+            throw new VintageCommentException.CommentNotFoundException();
+        }
 
         if (comment.getMember() == null || !comment.getMember().getMemberId().equals(memberId)) {
             throw new VintageCommentException.CommentNotOwnedException();

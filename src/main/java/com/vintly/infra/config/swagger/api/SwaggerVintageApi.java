@@ -31,7 +31,7 @@ public interface SwaggerVintageApi {
 
     @Operation(summary = "빈티지 매장 지역 검색", description = "시/도와 시/구로 빈티지 매장을 검색합니다.")
     ApiResponse<?> searchByLocation(
-            @Parameter(description = "시/도 (예: 서울특별시)", example = "서울특별시") @RequestParam String state,
-            @Parameter(description = "시/구 (예: 마포구)", example = "마포구") @RequestParam String district
+            @Parameter(description = "시/도 (예: 서울특별시)", example = "서울특별시") @RequestParam(required = false) String state,
+            @Parameter(description = "시/구 (예: 마포구)", example = "마포구") @RequestParam(required = false) String district
     );
 }

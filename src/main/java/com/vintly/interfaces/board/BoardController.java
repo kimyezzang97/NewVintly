@@ -2,6 +2,7 @@ package com.vintly.interfaces.board;
 
 import com.vintly.application.board.BoardFacade;
 import com.vintly.infra.config.swagger.api.SwaggerBoardApi;
+import com.vintly.infra.util.SecurityUtil;
 import com.vintly.interfaces.presentation.ApiResponse;
 import com.vintly.interfaces.presentation.PageResponse;
 import jakarta.validation.Valid;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class BoardController implements SwaggerBoardApi {
 
+    private static final int MAX_PAGE_SIZE = 100;
+
     private final BoardFacade boardFacade;
 
     // 게시글 목록 조회 (검색)
@@ -27,7 +30,9 @@ public class BoardController implements SwaggerBoardApi {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size
     ) {
-        Pageable pageable = PageRequest.of(page, size);
+        int safePage = Math.max(0, page);
+        int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
+        Pageable pageable = PageRequest.of(safePage, safeSize);
         return new ApiResponse<>(true, 200, "", PageResponse.from(boardFacade.getBoardList(keyword, pageable)));
     }
 
@@ -51,10 +56,14 @@ public class BoardController implements SwaggerBoardApi {
         return new ApiResponse<>(true, 200, "게시글이 수정되었습니다.", null);
     }
 
-    // 게시글 삭제
+    // 게시글 삭제 (관리자는 타인 게시글도 삭제 가능)
     @DeleteMapping("/{id}")
     public ApiResponse<?> deleteBoard(@PathVariable Long id) {
-        boardFacade.deleteBoard(id);
+        if (SecurityUtil.isAdmin()) {
+            boardFacade.deleteBoardByAdmin(id);
+        } else {
+            boardFacade.deleteBoard(id);
+        }
         return new ApiResponse<>(true, 200, "게시글이 삭제되었습니다.", null);
     }
 }

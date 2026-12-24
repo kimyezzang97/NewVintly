@@ -72,7 +72,7 @@ public class BoardFacade {
                 board.getAuthorNickname(),
                 board.getTitle(),
                 board.getContent(),
-                board.getViewCount(),
+                board.getViewCount() + 1,
                 likeStatus.likeCount(),
                 likeStatus.liked(),
                 imgList,

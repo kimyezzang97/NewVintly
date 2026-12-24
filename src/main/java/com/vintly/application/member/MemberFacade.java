@@ -42,6 +42,13 @@ public class MemberFacade {
         );
     }
 
+    // 비밀번호 변경 : 비밀번호 갱신 후 기존 세션의 refresh 토큰을 폐기해 재로그인을 유도한다.
+    @Transactional(rollbackFor = Exception.class)
+    public void changePassword(String email, String currentPassword, String newPassword) {
+        memberService.updatePassword(email, currentPassword, newPassword);
+        authService.deleteRefreshToken(email);
+    }
+
     // 회원 탈퇴 : member 행 삭제 후 남아있는 refresh 토큰까지 폐기
     @Transactional(rollbackFor = Exception.class)
     public void withdrawMember(String email, String password) {

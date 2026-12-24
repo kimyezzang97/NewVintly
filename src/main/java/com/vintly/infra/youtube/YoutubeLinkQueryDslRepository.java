@@ -33,7 +33,7 @@ public class YoutubeLinkQueryDslRepository {
                         youtubeLink.updatedAt
                 ))
                 .from(youtubeLink)
-                .orderBy(youtubeLink.createdAt.desc())
+                .orderBy(youtubeLink.createdAt.desc(), youtubeLink.youtubeLinkId.desc())
                 .offset(pageable.getOffset())
                 .limit(pageable.getPageSize())
                 .fetch();

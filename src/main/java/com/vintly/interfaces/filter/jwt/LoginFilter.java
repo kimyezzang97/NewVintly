@@ -1,17 +1,15 @@
 package com.vintly.interfaces.filter.jwt;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.member.service.CustomUserDetails;
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.util.RefreshCookieUtil;
-import lombok.extern.slf4j.Slf4j;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletInputStream;
-import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -20,14 +18,11 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.util.StreamUtils;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
-import java.time.Instant;
 import java.util.Collection;
 import java.util.Iterator;
 import java.util.Map;
@@ -36,6 +31,8 @@ import java.util.concurrent.TimeUnit;
 // Login 클래스
 @Slf4j
 public class LoginFilter extends UsernamePasswordAuthenticationFilter {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private final AuthenticationManager authenticationManager;
     private final JWTUtil jwtUtil;
@@ -53,18 +50,23 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
     // 로그인 정보를 Authentication Manager 에게 넘긴다. 이후 login 성공, 실패 판단
     @Override
     public Authentication attemptAuthentication(HttpServletRequest request, HttpServletResponse response) throws AuthenticationException {
-        ObjectMapper objectMapper = new ObjectMapper();
         String username = "";
         String password = "";
         try {
             ServletInputStream inputStream = request.getInputStream();
             String messageBody = StreamUtils.copyToString(inputStream, StandardCharsets.UTF_8);
 
-            Map<String, String> map = objectMapper.readValue(messageBody, Map.class);
-            username = String.valueOf(map.get("username"));
-            password = String.valueOf(map.get("password"));
-
-        } catch (Exception e){
+            if (messageBody != null && !messageBody.isBlank()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> map = OBJECT_MAPPER.readValue(messageBody, Map.class);
+                if (map != null) {
+                    Object rawUsername = map.get("username");
+                    Object rawPassword = map.get("password");
+                    username = rawUsername != null ? String.valueOf(rawUsername) : "";
+                    password = rawPassword != null ? String.valueOf(rawPassword) : "";
+                }
+            }
+        } catch (Exception e) {
             log.warn("로그인 요청 파싱 실패 - IP: {}, message: {}", request.getRemoteAddr(), e.getMessage());
         }
 
@@ -76,51 +78,43 @@ public class LoginFilter extends UsernamePasswordAuthenticationFilter {
     // login 성공시
     @Override
     protected void successfulAuthentication(HttpServletRequest request, HttpServletResponse response, FilterChain chain, Authentication authentication) throws IOException {
-        //유저 정보
         String username = authentication.getName();
 
         CustomUserDetails principal = (CustomUserDetails) authentication.getPrincipal();
-        Long memberId   = principal.getMemberId();     // PK
+        Long memberId = principal.getMemberId();
+        String nickname = principal.getNickname();
 
         Collection<? extends GrantedAuthority> authorities = authentication.getAuthorities();
         Iterator<? extends GrantedAuthority> iterator = authorities.iterator();
         GrantedAuthority auth = iterator.next();
         String role = auth.getAuthority();
 
-        //토큰 생성
-        String access = jwtUtil.createJwt("access", username, role, memberId, 1800000L); // 30분 1800000L
+        // 토큰 생성
+        String access = jwtUtil.createJwt("access", username, role, memberId, 1_800_000L);    // 30분
         String refresh = jwtUtil.createJwt("refresh", username, role, memberId, 259_200_000L); // 3일
 
-        //Refresh 토큰 저장
-        addRefreshEntity(username, refresh, 259_200_000L); // 3일
+        // Refresh 토큰 저장 (이미 인증된 principal의 이메일 사용 — 불필요한 중복 DB 조회 제거)
+        addRefreshEntity(username, refresh, 259_200_000L);
 
-        //응답 설정
-        response.setHeader("access", access); // header 는 access 토큰
-        response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.create(refresh).toString()); // cookie 는 refresh 토큰
+        // 응답 설정
+        response.setHeader("access", access);
+        response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.create(refresh).toString());
         response.setStatus(HttpStatus.OK.value());
 
         // body에 회원 정보 내려주기
         response.setContentType("application/json");
         response.setCharacterEncoding("UTF-8");
 
-        Member member = memberRepository.findByEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException(""));
-
         Map<String, Object> body = Map.of(
                 "memberId", memberId,
-                "nickname", member.getNickname(),
+                "nickname", nickname != null ? nickname : "",
                 "role", role
         );
-        new ObjectMapper().writeValue(response.getWriter(), body);
+        OBJECT_MAPPER.writeValue(response.getWriter(), body);
     }
 
     private void addRefreshEntity(String username, String refresh, long expiredMs) {
-        Timestamp newDate = Timestamp.from(Instant.now().plusMillis(expiredMs));
-
-        Member member = memberRepository.findByEmail(username)
-                .orElseThrow(() -> new UsernameNotFoundException(""));
-
-        String key = "refresh:" + member.getEmail(); // ex) refresh:kyc@naver.com
+        String key = "refresh:" + username;
         redisTemplate.opsForValue().set(key, refresh, expiredMs, TimeUnit.MILLISECONDS);
     }
 

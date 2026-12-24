@@ -29,14 +29,14 @@ public class VintageCommentController implements SwaggerVintageCommentApi {
     public ApiResponse<?> updateComment(@PathVariable Long vintageId,
                                         @PathVariable Long commentId,
                                         @Valid @RequestBody VintageCommentRequest.Update req) {
-        vintageCommentService.update(commentId, SecurityUtil.getCurrentMemberId(), req.comment());
+        vintageCommentService.update(vintageId, commentId, SecurityUtil.getCurrentMemberId(), req.comment());
         return new ApiResponse<>(true, 200, "댓글이 수정되었습니다.", null);
     }
 
     @DeleteMapping("/{commentId}")
     public ApiResponse<?> deleteComment(@PathVariable Long vintageId,
                                         @PathVariable Long commentId) {
-        vintageCommentService.delete(commentId, SecurityUtil.getCurrentMemberId());
+        vintageCommentService.delete(vintageId, commentId, SecurityUtil.getCurrentMemberId());
         return new ApiResponse<>(true, 200, "댓글이 삭제되었습니다.", null);
     }
 }

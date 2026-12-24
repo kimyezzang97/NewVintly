@@ -13,7 +13,9 @@ import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.service.CustomUserDetails;
 import com.vintly.domain.member.service.MemberService;
 import com.vintly.interfaces.board.BoardException;
+import com.vintly.interfaces.board.BoardLikeResponse;
 import com.vintly.interfaces.board.BoardRequest;
+import com.vintly.interfaces.board.BoardResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -287,6 +289,29 @@ class BoardFacadeTest {
         ArgumentCaptor<List<String>> captor = ArgumentCaptor.forClass(List.class);
         verify(imgService).deleteImgList(captor.capture());
         assertThat(captor.getValue()).containsExactly("https://vintly.co.kr/images/board/new.jpg");
+    }
+
+    @Test
+    @DisplayName("게시글 상세 조회 시 incrementViewCount가 반영된 조회수(viewCount + 1)를 반환한다.")
+    void getBoard_returnsIncrementedViewCount() {
+        // Arrange
+        Member writer = member(1L, "writer@test.local");
+        Board board = board(10L, writer);
+        ReflectionTestUtils.setField(board, "viewCount", 5);
+
+        authenticate(writer);
+        given(boardService.findById(10L)).willReturn(Optional.of(board));
+        given(boardImgService.findImgListByBoardId(10L)).willReturn(List.of());
+        given(memberBlockService.findBlockedIds(1L)).willReturn(List.of());
+        given(boardCommentService.findCommentsByBoardId(10L, List.of())).willReturn(List.of());
+        given(boardLikeService.getStatus(10L)).willReturn(new BoardLikeResponse.BoardLike(false, 0L));
+
+        // Act
+        BoardResponse.BoardDetail detail = boardFacade.getBoard(10L);
+
+        // Assert
+        verify(boardService).incrementViewCount(10L);
+        assertThat(detail.viewCount()).isEqualTo(6);
     }
 
     // --- helpers ---
