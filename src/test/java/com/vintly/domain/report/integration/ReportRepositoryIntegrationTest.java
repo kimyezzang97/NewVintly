@@ -7,6 +7,7 @@ import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.report.ReportReason;
 import com.vintly.domain.report.ReportStatus;
 import com.vintly.domain.report.ReportTargetType;
+import com.vintly.domain.report.dto.ReportInfo;
 import com.vintly.domain.report.entity.Report;
 import com.vintly.domain.report.repo.ReportRepository;
 import jakarta.persistence.EntityManager;
@@ -16,6 +17,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
@@ -195,5 +198,32 @@ class ReportRepositoryIntegrationTest extends TestContainerConfig {
 
         // then
         assertThat(found).extracting(Report::getTargetId).containsExactly(3L, 2L, 1L);
+    }
+
+    @Test
+    @DisplayName("관리자 신고 목록 조회는 상태·대상 필터와 탈퇴 신고자(orphan) leftJoin을 안전하게 처리한다.")
+    void findAdminReportsFiltersAndHandlesOrphanReporterSafely() {
+        // given
+        Report pendingBoard = Report.create(reporter, ReportTargetType.BOARD, 10L, ReportReason.ABUSE, "욕설");
+        Report acceptedComment = Report.create(otherReporter, ReportTargetType.BOARD_COMMENT, 20L, ReportReason.SPAM, "스팸");
+        acceptedComment.accept();
+        reportRepository.save(pendingBoard);
+        reportRepository.save(acceptedComment);
+        // 신고자 탈퇴로 member 행이 삭제된 orphan 상태 시뮬레이션
+        memberRepository.delete(reporter);
+        entityManager.flush();
+        entityManager.clear();
+
+        // when
+        Page<ReportInfo.AdminSummary> pendingPage = reportRepository.findAdminReports(
+                ReportStatus.PENDING, ReportTargetType.BOARD, PageRequest.of(0, 10));
+
+        // then
+        assertThat(pendingPage.getTotalElements()).isEqualTo(1);
+        ReportInfo.AdminSummary summary = pendingPage.getContent().get(0);
+        assertThat(summary.targetId()).isEqualTo(10L);
+        assertThat(summary.reporterNickname()).isNull();
+        assertThat(reportRepository.countByStatus(ReportStatus.PENDING)).isEqualTo(1);
+        assertThat(reportRepository.countByStatus(ReportStatus.ACCEPTED)).isEqualTo(1);
     }
 }

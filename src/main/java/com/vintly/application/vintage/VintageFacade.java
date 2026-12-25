@@ -172,7 +172,11 @@ public class VintageFacade {
                 .filter(img -> remainImgList.contains(img.getVintageImgId()))
                 .toList();
 
-        if (remainingImgs.size() + newImages.size() > MAX_IMAGE_COUNT) {
+        int totalImageCount = remainingImgs.size() + newImages.size();
+        if (totalImageCount == 0) {
+            throw new IllegalArgumentException("매장 이미지는 최소 1장 이상 유지하거나 등록해야 합니다.");
+        }
+        if (totalImageCount > MAX_IMAGE_COUNT) {
             throw new IllegalArgumentException("이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
         }
 
@@ -198,17 +202,25 @@ public class VintageFacade {
             savedNewImgs = vintageImgService.saveImgList(uploadedImgPathList, vintage);
         }
 
-        // 기존 대표 이미지가 삭제된 경우에만 남은 첫 이미지 → 새 첫 이미지 → null 순으로 재지정
-        Long currentThumbnailId = vintage.getVintageImageId();
-        boolean currentThumbnailKept = currentThumbnailId != null && remainingImgs.stream()
-                .anyMatch(img -> currentThumbnailId.equals(img.getVintageImgId()));
-        if (!currentThumbnailKept) {
-            if (!remainingImgs.isEmpty()) {
-                vintage.updateThumbnail(remainingImgs.get(0).getVintageImgId());
-            } else if (!savedNewImgs.isEmpty()) {
-                vintage.updateThumbnail(savedNewImgs.get(0).getVintageImgId());
-            } else {
-                vintage.clearThumbnail();
+        // 대표 이미지 결정 우선순위:
+        // 1) 명시적으로 지정한 thumbnailImgId가 유지 이미지 목록에 있으면 적용
+        // 2) 기존 대표 이미지가 유지되고 있으면 그대로 유지
+        // 3) 남은 첫 이미지 → 새 첫 이미지 순으로 자동 승격
+        Long requestedThumbnailId = request.thumbnailImgId();
+        boolean requestedThumbnailKept = requestedThumbnailId != null && remainingImgs.stream()
+                .anyMatch(img -> requestedThumbnailId.equals(img.getVintageImgId()));
+        if (requestedThumbnailKept) {
+            vintage.updateThumbnail(requestedThumbnailId);
+        } else {
+            Long currentThumbnailId = vintage.getVintageImageId();
+            boolean currentThumbnailKept = currentThumbnailId != null && remainingImgs.stream()
+                    .anyMatch(img -> currentThumbnailId.equals(img.getVintageImgId()));
+            if (!currentThumbnailKept) {
+                if (!remainingImgs.isEmpty()) {
+                    vintage.updateThumbnail(remainingImgs.get(0).getVintageImgId());
+                } else if (!savedNewImgs.isEmpty()) {
+                    vintage.updateThumbnail(savedNewImgs.get(0).getVintageImgId());
+                }
             }
         }
 

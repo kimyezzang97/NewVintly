@@ -1,19 +1,26 @@
 package com.vintly.infra.report;
 
+import com.vintly.domain.report.ReportStatus;
 import com.vintly.domain.report.ReportTargetType;
+import com.vintly.domain.report.dto.ReportInfo;
 import com.vintly.domain.report.entity.Report;
 import com.vintly.domain.report.repo.ReportRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
+import java.util.Optional;
 
 @Repository
 public class ReportRepositoryImpl implements ReportRepository {
 
     private final ReportJpaRepository jpaRepository;
+    private final ReportQueryDslRepository queryDslRepository;
 
-    public ReportRepositoryImpl(ReportJpaRepository jpaRepository) {
+    public ReportRepositoryImpl(ReportJpaRepository jpaRepository, ReportQueryDslRepository queryDslRepository) {
         this.jpaRepository = jpaRepository;
+        this.queryDslRepository = queryDslRepository;
     }
 
     /**
@@ -39,5 +46,34 @@ public class ReportRepositoryImpl implements ReportRepository {
     @Override
     public List<Report> findAllByReporterId(Long reporterId) {
         return jpaRepository.findAllByReporterMemberIdOrderByReportIdDesc(reporterId);
+    }
+
+    @Override
+    public Optional<Report> findById(Long reportId) {
+        return jpaRepository.findById(reportId);
+    }
+
+    @Override
+    public Page<ReportInfo.AdminSummary> findAdminReports(
+            ReportStatus status,
+            ReportTargetType targetType,
+            Pageable pageable
+    ) {
+        return queryDslRepository.findAdminReports(status, targetType, pageable);
+    }
+
+    @Override
+    public Optional<ReportInfo.AdminSummary> findAdminReportById(Long reportId) {
+        return queryDslRepository.findAdminReportById(reportId);
+    }
+
+    @Override
+    public long countByStatus(ReportStatus status) {
+        return jpaRepository.countByStatus(status);
+    }
+
+    @Override
+    public long countAll() {
+        return jpaRepository.count();
     }
 }

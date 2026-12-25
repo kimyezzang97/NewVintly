@@ -35,6 +35,18 @@ public class VintageInfo {
             String thumbnailPath
     ){}
 
+    public record AdminSummary(
+            Long vintageId,
+            String name,
+            String state,
+            String district,
+            String detailAddr,
+            BigDecimal lat,
+            BigDecimal lon,
+            String thumbnailPath,
+            LocalDateTime createdAt
+    ) {}
+
     public record VintageDetail(
             // vintage id
             Long vintageId,

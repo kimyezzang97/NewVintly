@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('빈티지 매장 관리')}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <!-- 상단 액션 바 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <div class="text-muted small">
+                전체 <strong class="text-dark" th:text="${totalCount}">0</strong>곳
+                <span th:if="${vintages.totalElements != totalCount}">
+                    (검색 결과 <strong class="text-success" th:text="${vintages.totalElements}">0</strong>곳)
+                </span>
+            </div>
+            <a th:href="@{/admin/vintages/new}" class="btn btn-success btn-sm px-3">
+                <i class="bi bi-plus-lg me-1"></i>새 매장 등록
+            </a>
+        </div>
+
+        <!-- 검색 & 지역 필터 -->
+        <form th:action="@{/admin/vintages}" method="get" class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-body p-3">
+                <div class="row g-2 align-items-end">
+                    <div class="col-12 col-md-4">
+                        <label for="keyword" class="form-label small text-muted mb-1">매장명 / 주소 검색</label>
+                        <input type="text" id="keyword" name="keyword" th:value="${keyword}"
+                               class="form-control form-control-sm" placeholder="매장명 또는 상세주소 입력">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="state" class="form-label small text-muted mb-1">시/도</label>
+                        <select id="state" name="state" class="form-select form-select-sm">
+                            <option value="">전체 시/도</option>
+                            <option th:each="s : ${states}" th:value="${s}" th:text="${s}"
+                                    th:selected="${s == selectedState}">서울특별시</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label for="district" class="form-label small text-muted mb-1">구/시</label>
+                        <input type="text" id="district" name="district" th:value="${district}"
+                               class="form-control form-control-sm" placeholder="예: 마포구">
+                    </div>
+                    <div class="col-12 col-md-2 d-flex gap-1">
+                        <button type="submit" class="btn btn-dark btn-sm flex-grow-1">
+                            <i class="bi bi-search me-1"></i>검색
+                        </button>
+                        <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm" title="초기화">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </form>
+
+        <!-- 빈 목록 상태 -->
+        <div th:if="${vintages.isEmpty()}" class="card border-0 shadow-sm rounded-3">
+            <div class="card-body py-5 text-center text-muted">
+                <i class="bi bi-shop fs-1 d-block mb-2 opacity-50"></i>
+                <p class="mb-3">조건에 맞는 빈티지 매장이 없습니다.</p>
+                <a th:href="@{/admin/vintages/new}" class="btn btn-success btn-sm">첫 매장 등록하기</a>
+            </div>
+        </div>
+
+        <!-- PC 테이블 뷰 (md 이상) -->
+        <div th:if="${!vintages.isEmpty()}" class="card border-0 shadow-sm rounded-3 d-none d-md-block">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                    <tr>
+                        <th style="width: 72px;">대표</th>
+                        <th style="width: 68px;">ID</th>
+                        <th>매장명</th>
+                        <th>주소</th>
+                        <th style="width: 160px;">좌표 (위도/경도)</th>
+                        <th style="width: 110px;">등록일</th>
+                        <th style="width: 136px;" class="text-end">관리</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="v : ${vintages.content}">
+                        <td>
+                            <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}" class="d-inline-block">
+                                <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
+                                     alt="대표 이미지" class="vintage-thumb rounded-2">
+                                <div th:if="${v.thumbnailPath == null}"
+                                     class="vintage-thumb rounded-2 bg-light d-flex align-items-center justify-content-center text-muted small">
+                                    <i class="bi bi-image"></i>
+                                </div>
+                            </a>
+                        </td>
+                        <td class="text-muted small" th:text="${v.vintageId}">1</td>
+                        <td class="fw-semibold">
+                            <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}"
+                               class="text-decoration-none text-dark vintage-name-link"
+                               th:text="${v.name}">매장명</a>
+                        </td>
+                        <td class="small">
+                            <span class="badge text-bg-light border me-1" th:text="${v.state}">서울</span>
+                            <span class="badge text-bg-light border me-1" th:text="${v.district}">마포구</span>
+                            <span class="text-muted" th:text="${v.detailAddr}">연남동 1-1</span>
+                        </td>
+                        <td class="small text-muted font-monospace">
+                            <span th:text="${v.lat}">37.5</span>, <span th:text="${v.lon}">127.0</span>
+                        </td>
+                        <td class="small text-muted"
+                            th:text="${v.createdAt != null ? #temporals.format(v.createdAt, 'yyyy-MM-dd') : '-'}">2026-12-25</td>
+                        <td class="text-end">
+                            <a th:href="@{/admin/vintages/{id}/edit(id=${v.vintageId})}"
+                               class="btn btn-outline-primary btn-sm">수정</a>
+                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#deleteVintageModal"
+                                    th:attr="data-vintage-id=${v.vintageId},data-vintage-name=${v.name}">
+                                삭제
+                            </button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 모바일 카드 뷰 (md 미만) -->
+        <div th:if="${!vintages.isEmpty()}" class="d-md-none d-flex flex-column gap-2">
+            <div th:each="v : ${vintages.content}" class="card border-0 shadow-sm rounded-3">
+                <div class="card-body p-3">
+                    <div class="d-flex gap-3 align-items-start mb-2">
+                        <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}" class="flex-shrink-0">
+                            <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
+                                 alt="대표 이미지" class="vintage-thumb-lg rounded-2">
+                            <div th:if="${v.thumbnailPath == null}"
+                                 class="vintage-thumb-lg rounded-2 bg-light d-flex align-items-center justify-content-center text-muted">
+                                <i class="bi bi-image fs-4"></i>
+                            </div>
+                        </a>
+                        <div class="min-w-0 flex-grow-1">
+                            <div class="d-flex justify-content-between align-items-center gap-1">
+                                <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}"
+                                   class="fw-bold text-truncate text-decoration-none text-dark vintage-name-link"
+                                   th:text="${v.name}">매장명</a>
+                                <span class="text-muted small flex-shrink-0" th:text="'#' + ${v.vintageId}">#1</span>
+                            </div>
+                            <div class="small text-muted mt-1">
+                                <span th:text="${v.state}">서울</span>
+                                <span th:text="${v.district}">마포구</span>
+                                <span th:text="${v.detailAddr}">연남동</span>
+                            </div>
+                            <div class="d-flex flex-wrap justify-content-between gap-1 small text-secondary mt-1">
+                                <span class="font-monospace"><span th:text="${v.lat}">37.5</span>, <span th:text="${v.lon}">127.0</span></span>
+                                <span th:if="${v.createdAt != null}"
+                                      th:text="'등록 ' + ${#temporals.format(v.createdAt, 'yyyy-MM-dd')}">등록 2026-12-25</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="d-flex gap-2 pt-2 border-top">
+                        <a th:href="@{/admin/vintages/{id}/edit(id=${v.vintageId})}"
+                           class="btn btn-outline-primary btn-sm flex-grow-1">수정</a>
+                        <button type="button" class="btn btn-outline-danger btn-sm flex-grow-1"
+                                data-bs-toggle="modal" data-bs-target="#deleteVintageModal"
+                                th:attr="data-vintage-id=${v.vintageId},data-vintage-name=${v.name}">
+                            삭제
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 페이지네이션 (검색·지역 필터 유지) -->
+        <nav th:if="${vintages.totalPages > 1}" aria-label="빈티지 매장 페이지 이동" class="mt-4">
+            <ul class="pagination pagination-sm justify-content-center flex-wrap mb-0">
+                <li class="page-item" th:classappend="${vintages.first} ? ' disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintages(page=${vintages.number - 1}, keyword=${keyword}, state=${selectedState}, district=${district})}">이전</a>
+                </li>
+                <li class="page-item"
+                    th:each="i : ${#numbers.sequence(T(java.lang.Math).max(0, vintages.number - 2), T(java.lang.Math).min(vintages.totalPages - 1, vintages.number + 2))}"
+                    th:classappend="${i == vintages.number} ? ' active'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintages(page=${i}, keyword=${keyword}, state=${selectedState}, district=${district})}"
+                       th:text="${i + 1}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${vintages.last} ? ' disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintages(page=${vintages.number + 1}, keyword=${keyword}, state=${selectedState}, district=${district})}">다음</a>
+                </li>
+            </ul>
+        </nav>
+
+        <!-- 삭제 확인 모달 -->
+        <div class="modal fade" id="deleteVintageModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">빈티지 매장 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong id="deleteTargetName">매장</strong> 매장을 삭제하시겠습니까?</p>
+                        <p class="small text-danger mb-0">연결된 이미지, 댓글, 좋아요가 모두 영구 삭제되며 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form id="deleteVintageForm" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-danger btn-sm">영구 삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const modal = document.getElementById('deleteVintageModal');
+                if (!modal) return;
+                modal.addEventListener('show.bs.modal', function (event) {
+                    const btn = event.relatedTarget;
+                    const id = btn.getAttribute('data-vintage-id');
+                    const name = btn.getAttribute('data-vintage-name');
+                    document.getElementById('deleteTargetName').textContent = name;
+                    document.getElementById('deleteVintageForm').setAttribute('action', '/admin/vintages/' + id + '/delete');
+                });
+            });
+        </script>
+    </section>
+</div>
+</body>
+</html>

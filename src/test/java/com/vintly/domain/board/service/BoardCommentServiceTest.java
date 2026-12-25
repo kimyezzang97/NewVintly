@@ -22,7 +22,9 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
@@ -76,5 +78,55 @@ class BoardCommentServiceTest {
                 .isInstanceOf(MemberException.MemberNotFoundException.class);
         assertThatThrownBy(() -> boardCommentService.delete(10L, 5L, 999L))
                 .isInstanceOf(MemberException.MemberNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("관리자가 최상위 댓글을 삭제하면 소유자 검증 없이 대댓글까지 함께 삭제된다.")
+    void deleteByAdmin_deletesRootAndRepliesWithoutOwnerCheck() {
+        Member member = new Member(1L, "u@t.com", "pw", "nick", null, "ROLE_USER", Use.Y, null, null);
+        Board board = Board.create(member, "제목", "본문");
+        ReflectionTestUtils.setField(board, "boardId", 10L);
+        BoardComment root = BoardComment.createRoot(board, member, "원본 댓글");
+        ReflectionTestUtils.setField(root, "boardCommentId", 50L);
+
+        given(boardCommentRepository.findById(50L)).willReturn(Optional.of(root));
+
+        boardCommentService.deleteByAdmin(10L, 50L);
+
+        verify(boardCommentRepository).deleteAllByParentId(50L);
+        verify(boardCommentRepository).deleteById(50L);
+    }
+
+    @Test
+    @DisplayName("관리자가 대댓글을 삭제하면 해당 대댓글만 삭제된다.")
+    void deleteByAdmin_deletesOnlyReply() {
+        Member member = new Member(1L, "u@t.com", "pw", "nick", null, "ROLE_USER", Use.Y, null, null);
+        Board board = Board.create(member, "제목", "본문");
+        ReflectionTestUtils.setField(board, "boardId", 10L);
+        BoardComment reply = BoardComment.createReply(board, member, 50L, "대댓글");
+        ReflectionTestUtils.setField(reply, "boardCommentId", 51L);
+
+        given(boardCommentRepository.findById(51L)).willReturn(Optional.of(reply));
+
+        boardCommentService.deleteByAdmin(10L, 51L);
+
+        verify(boardCommentRepository, never()).deleteAllByParentId(anyLong());
+        verify(boardCommentRepository).deleteById(51L);
+    }
+
+    @Test
+    @DisplayName("관리자 댓글 삭제 시 게시글 ID가 다르면 CommentNotFoundException이 발생한다.")
+    void deleteByAdmin_throwsWhenBoardIdMismatches() {
+        Member member = new Member(1L, "u@t.com", "pw", "nick", null, "ROLE_USER", Use.Y, null, null);
+        Board otherBoard = Board.create(member, "다른 글", "본문");
+        ReflectionTestUtils.setField(otherBoard, "boardId", 99L);
+        BoardComment root = BoardComment.createRoot(otherBoard, member, "원본 댓글");
+        ReflectionTestUtils.setField(root, "boardCommentId", 50L);
+
+        given(boardCommentRepository.findById(50L)).willReturn(Optional.of(root));
+
+        assertThatThrownBy(() -> boardCommentService.deleteByAdmin(10L, 50L))
+                .isInstanceOf(BoardCommentException.CommentNotFoundException.class);
+        verify(boardCommentRepository, never()).deleteById(anyLong());
     }
 }

@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head(${pageTitle})}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <div class="card border-0 shadow-sm rounded-3 mx-auto" style="max-width: 560px;">
+            <div class="card-body p-4 text-center">
+                <div class="display-5 fw-bold text-danger mb-2" th:text="${statusCode}">404</div>
+                <h2 class="h5 fw-bold mb-2" th:text="${errorTitle}">오류가 발생했습니다.</h2>
+                <p class="text-muted small mb-4" th:text="${errorMessage}">요청을 처리할 수 없습니다.</p>
+                <a th:href="@{/admin}" class="btn btn-success btn-sm px-4">대시보드로 돌아가기</a>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

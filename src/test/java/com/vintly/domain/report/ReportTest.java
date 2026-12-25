@@ -70,4 +70,39 @@ class ReportTest {
         Assertions.assertThat(types).containsExactlyInAnyOrder(
                 ReportTargetType.BOARD, ReportTargetType.BOARD_COMMENT, ReportTargetType.VINTAGE_COMMENT);
     }
+
+    @Test
+    @DisplayName("PENDING 상태의 신고를 accept하면 ACCEPTED로 전이된다.")
+    void pendingReportCanBeAccepted() {
+        Report report = Report.create(reporter(), ReportTargetType.BOARD, 1L, ReportReason.ABUSE, null);
+
+        report.accept();
+
+        Assertions.assertThat(report.getStatus()).isEqualTo(ReportStatus.ACCEPTED);
+    }
+
+    @Test
+    @DisplayName("PENDING 상태의 신고를 reject하면 REJECTED로 전이된다.")
+    void pendingReportCanBeRejected() {
+        Report report = Report.create(reporter(), ReportTargetType.BOARD, 1L, ReportReason.SPAM, null);
+
+        report.reject();
+
+        Assertions.assertThat(report.getStatus()).isEqualTo(ReportStatus.REJECTED);
+    }
+
+    @Test
+    @DisplayName("이미 ACCEPTED 또는 REJECTED 상태인 신고를 다시 처리하려 하면 IllegalStateException이 발생한다.")
+    void alreadyResolvedReportCannotTransitionAgain() {
+        Report accepted = Report.create(reporter(), ReportTargetType.BOARD, 1L, ReportReason.ABUSE, null);
+        accepted.accept();
+
+        Report rejected = Report.create(reporter(), ReportTargetType.BOARD, 2L, ReportReason.SPAM, null);
+        rejected.reject();
+
+        Assertions.assertThatThrownBy(accepted::accept).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(accepted::reject).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(rejected::accept).isInstanceOf(IllegalStateException.class);
+        Assertions.assertThatThrownBy(rejected::reject).isInstanceOf(IllegalStateException.class);
+    }
 }

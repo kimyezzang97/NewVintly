@@ -59,6 +59,11 @@ public class BoardLikeService {
         return new BoardLikeResponse.BoardLike(liked, count);
     }
 
+    @Transactional(readOnly = true)
+    public int countLikesByBoardId(Long boardId) {
+        return boardLikeRepository.countLikesByBoardId(boardId);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void deleteAllLikesByBoard(Board board) {
         boardLikeRepository.deleteAllLikesByBoard(board);

@@ -70,4 +70,22 @@ public class Report extends BaseEntity {
         report.status = ReportStatus.PENDING;
         return report;
     }
+
+    /** 관리자 검토 승인 (PENDING → ACCEPTED). 이미 처리된 신고는 재처리할 수 없다. */
+    public void accept() {
+        ensurePending();
+        this.status = ReportStatus.ACCEPTED;
+    }
+
+    /** 관리자 검토 기각 (PENDING → REJECTED). 이미 처리된 신고는 재처리할 수 없다. */
+    public void reject() {
+        ensurePending();
+        this.status = ReportStatus.REJECTED;
+    }
+
+    private void ensurePending() {
+        if (this.status != ReportStatus.PENDING) {
+            throw new IllegalStateException("이미 처리된 신고입니다. (현재 상태: " + this.status.getDescription() + ")");
+        }
+    }
 }

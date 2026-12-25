@@ -39,4 +39,20 @@ public class YoutubeLink extends BaseEntity {
     @Comment("광고 여부 (0=false, 1=true)")
     @Column(name = "is_ad", nullable = false, columnDefinition = "TINYINT(1) DEFAULT 0")
     private boolean isAd;
+
+    public static YoutubeLink create(String url, String title, String description, boolean isAd) {
+        YoutubeLink link = new YoutubeLink();
+        link.url = url;
+        link.title = title;
+        link.description = description;
+        link.isAd = isAd;
+        return link;
+    }
+
+    public void update(String url, String title, String description, boolean isAd) {
+        this.url = url;
+        this.title = title;
+        this.description = description;
+        this.isAd = isAd;
+    }
 }

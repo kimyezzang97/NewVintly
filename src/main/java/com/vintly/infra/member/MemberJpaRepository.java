@@ -25,4 +25,6 @@ public interface MemberJpaRepository extends JpaRepository<Member, Long> {
     Optional<Member> findByEmail(String email);
 
     Member save(Member member);
+
+    long countByUseStatus(Use useStatus);
 }

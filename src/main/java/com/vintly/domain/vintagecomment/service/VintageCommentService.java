@@ -32,6 +32,11 @@ public class VintageCommentService {
         return vintageCommentRepository.findCommentsByVintageId(vintageId, blockedIds);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<VintageComment> findById(Long commentId) {
+        return vintageCommentRepository.findById(commentId);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void deleteAllCommentsByVintage(Vintage vintage) {
         vintageCommentRepository.deleteAllCommentsByVintageId(vintage);
@@ -127,6 +132,28 @@ public class VintageCommentService {
         }
 
         // 최상위 댓글이면 대댓글도 함께 삭제
+        if (comment.getParentCommentId() == 0L) {
+            vintageCommentRepository.deleteAllByParentCommentId(commentId);
+        }
+
+        vintageCommentRepository.deleteById(commentId);
+    }
+
+    // 관리자 강제 댓글 삭제 (소유자 검증 없이 삭제, 부모 댓글 삭제 시 대댓글도 함께 삭제)
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByAdmin(Long commentId) {
+        deleteByAdmin(null, commentId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByAdmin(Long vintageId, Long commentId) {
+        VintageComment comment = vintageCommentRepository.findById(commentId)
+                .orElseThrow(VintageCommentException.CommentNotFoundException::new);
+
+        if (vintageId != null && !comment.getVintage().getVintageId().equals(vintageId)) {
+            throw new VintageCommentException.CommentNotFoundException();
+        }
+
         if (comment.getParentCommentId() == 0L) {
             vintageCommentRepository.deleteAllByParentCommentId(commentId);
         }

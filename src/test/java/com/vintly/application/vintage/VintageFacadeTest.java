@@ -242,25 +242,48 @@ class VintageFacadeTest {
     }
 
     @Test
-    @DisplayName("빈티지 수정 시 모든 이미지를 삭제하고 새 이미지가 없으면 대표 이미지 ID를 null로 정리한다.")
-    void updateVintage_clearsThumbnailWhenNoImagesRemain() {
+    @DisplayName("빈티지 수정 시 유지 이미지와 신규 이미지가 모두 0장이면 예외를 던지고 DB/파일을 건드리지 않는다.")
+    void updateVintage_rejectsWhenNoImagesRemain() {
         // Arrange
         Vintage vintage = vintage(1L, 100L);
         VintageImg img1 = vintageImg(100L, vintage, "https://vintly.co.kr/images/vintage/1.jpg");
 
-        TransactionSynchronizationManager.initSynchronization();
         given(vintageService.findBasicInfoById(1L)).willReturn(Optional.of(vintage));
         given(vintageImgService.findImgEntityListByVintage(vintage)).willReturn(List.of(img1));
 
         VintageRequest.UpdateVintage request = new VintageRequest.UpdateVintage(
                 null, null, null, null, null, null, List.of(), null);
 
+        // Act & Assert
+        assertThatThrownBy(() -> vintageFacade.updateVintage(1L, request))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("최소 1장");
+
+        verify(vintageImgService, never()).deleteAll(anyList());
+        verify(imgService, never()).deleteImgList(anyList());
+    }
+
+    @Test
+    @DisplayName("빈티지 수정 시 유지되는 이미지 중 원하는 ID를 대표 이미지로 직접 지정할 수 있다.")
+    void updateVintage_allowsExplicitThumbnailSelection() {
+        // Arrange
+        Vintage vintage = vintage(1L, 100L);
+        VintageImg img1 = vintageImg(100L, vintage, "https://vintly.co.kr/images/vintage/1.jpg");
+        VintageImg img2 = vintageImg(200L, vintage, "https://vintly.co.kr/images/vintage/2.jpg");
+
+        TransactionSynchronizationManager.initSynchronization();
+        given(vintageService.findBasicInfoById(1L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgEntityListByVintage(vintage)).willReturn(List.of(img1, img2));
+
+        VintageRequest.UpdateVintage request = new VintageRequest.UpdateVintage(
+                null, null, null, null, null, null, List.of(100L, 200L), null, 200L);
+
         // Act
         vintageFacade.updateVintage(1L, request);
         triggerAfterCommit();
 
         // Assert
-        assertThat(vintage.getVintageImageId()).isNull();
+        assertThat(vintage.getVintageImageId()).isEqualTo(200L);
     }
 
     @Test

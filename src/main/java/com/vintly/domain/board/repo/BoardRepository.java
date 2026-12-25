@@ -27,4 +27,6 @@ public interface BoardRepository {
 
     // 탈퇴 회원의 게시글 작성자 닉네임 익명화 (게시글 자체는 보존)
     void anonymizeMemberInBoards(Member member, String deletedNickname);
+
+    long count();
 }

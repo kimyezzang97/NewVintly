@@ -206,4 +206,78 @@ class JWTFilterTest {
         assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
         assertThat(SecurityContextHolder.getContext().getAuthentication().getName()).isEqualTo("test@example.com");
     }
+
+    @Test
+    @DisplayName("Redis에 기록된 무효화 시각 이전에 발급된 access 토큰은 즉시 401로 차단된다.")
+    void shouldRejectRevokedAccessTokenIssuedBeforeRevocation() throws Exception {
+        // Arrange
+        org.springframework.data.redis.core.StringRedisTemplate redisTemplate =
+                mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.data.redis.core.ValueOperations<String, String> valueOps =
+                mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        long now = System.currentTimeMillis();
+        when(valueOps.get("revoked:member:5")).thenReturn(String.valueOf(now));
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/members/me");
+        request.addHeader("access", "old-banned-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        JWTFilter jwtFilter = new JWTFilter(jwtUtil, redisTemplate);
+
+        Claims claims = Jwts.claims()
+                .issuedAt(new Date(now - 10_000L))
+                .add("category", "access")
+                .add("username", "banned@example.com")
+                .add("role", "ROLE_USER")
+                .add("memberId", 5L)
+                .build();
+        when(jwtUtil.parseClaims("old-banned-token")).thenReturn(claims);
+
+        // Act
+        jwtFilter.doFilter(request, response, filterChain);
+
+        // Assert
+        assertThat(response.getStatus()).isEqualTo(401);
+        assertThat(response.getContentAsString()).contains("access token revoked");
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNull();
+        verify(filterChain, never()).doFilter(any(), any());
+    }
+
+    @Test
+    @DisplayName("무효화 시각 이후에 새로 발급된 access 토큰은 정상 통과한다.")
+    void shouldAllowAccessTokenIssuedAfterRevocation() throws Exception {
+        // Arrange
+        org.springframework.data.redis.core.StringRedisTemplate redisTemplate =
+                mock(org.springframework.data.redis.core.StringRedisTemplate.class);
+        @SuppressWarnings("unchecked")
+        org.springframework.data.redis.core.ValueOperations<String, String> valueOps =
+                mock(org.springframework.data.redis.core.ValueOperations.class);
+        when(redisTemplate.opsForValue()).thenReturn(valueOps);
+
+        long revokedAt = System.currentTimeMillis() - 60_000L;
+        when(valueOps.get("revoked:member:5")).thenReturn(String.valueOf(revokedAt));
+
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/api/v1/members/me");
+        request.addHeader("access", "fresh-token");
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        JWTFilter jwtFilter = new JWTFilter(jwtUtil, redisTemplate);
+
+        Claims claims = Jwts.claims()
+                .issuedAt(new Date(revokedAt + 10_000L))
+                .add("category", "access")
+                .add("username", "restored@example.com")
+                .add("role", "ROLE_USER")
+                .add("memberId", 5L)
+                .build();
+        when(jwtUtil.parseClaims("fresh-token")).thenReturn(claims);
+
+        // Act
+        jwtFilter.doFilter(request, response, filterChain);
+
+        // Assert
+        verify(filterChain).doFilter(request, response);
+        assertThat(SecurityContextHolder.getContext().getAuthentication()).isNotNull();
+    }
 }
