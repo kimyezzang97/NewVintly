@@ -47,6 +47,8 @@ public class AdminVintageForm {
 
     private List<Long> remainImgIdList = new ArrayList<>();
 
+    private Long thumbnailImgId;
+
     private List<MultipartFile> images = new ArrayList<>();
 
     public static AdminVintageForm from(Vintage vintage, List<Long> existingImgIds) {
@@ -58,6 +60,7 @@ public class AdminVintageForm {
         form.setLat(vintage.getLat());
         form.setLon(vintage.getLon());
         form.setRemainImgIdList(new ArrayList<>(existingImgIds));
+        form.setThumbnailImgId(vintage.getVintageImageId());
         return form;
     }
 
@@ -80,7 +83,7 @@ public class AdminVintageForm {
         List<Long> remainIds = remainImgIdList != null ? remainImgIdList : List.of();
         List<MultipartFile> newFiles = nonEmptyImages();
         return new VintageRequest.UpdateVintage(
-                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles
+                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles, thumbnailImgId
         );
     }
 }

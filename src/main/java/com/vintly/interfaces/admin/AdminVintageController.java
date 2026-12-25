@@ -151,6 +151,15 @@ public class AdminVintageController {
             Model model,
             RedirectAttributes redirectAttributes
     ) {
+        int keptCount = form.getRemainImgIdList() != null ? form.getRemainImgIdList().size() : 0;
+        int newCount = form.nonEmptyImages().size();
+        int totalImageCount = keptCount + newCount;
+        if (totalImageCount == 0) {
+            bindingResult.rejectValue("images", "NotEmpty", "매장 이미지는 최소 1장 이상 유지하거나 등록해야 합니다.");
+        } else if (totalImageCount > MAX_IMAGE_COUNT) {
+            bindingResult.rejectValue("images", "Size", "이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
+
         if (bindingResult.hasErrors()) {
             populateExistingEditModel(id, form, model);
             return "admin/vintages/form";

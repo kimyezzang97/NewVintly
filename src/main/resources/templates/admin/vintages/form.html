@@ -6,7 +6,7 @@
     <section th:attr="data-kakao-key=${kakaoMapJsKey}">
 
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm">
+            <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm js-leave-guard">
                 <i class="bi bi-arrow-left me-1"></i>목록으로
             </a>
             <span class="small text-muted" th:if="${isEdit}" th:text="'매장 ID #' + ${vintageId}">매장 ID</span>
@@ -21,7 +21,7 @@
               th:object="${form}" method="post" enctype="multipart/form-data" id="vintageForm">
 
             <div class="row g-3">
-                <!-- 좌측: 기본 정보 & 주소/좌표 -->
+                <!-- 좌측: 기본 정보 & 주소/좌표/지도 미리보기 -->
                 <div class="col-12 col-lg-7">
                     <div class="card border-0 shadow-sm rounded-3">
                         <div class="card-body p-3 p-lg-4">
@@ -37,9 +37,15 @@
 
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 mt-4">
                                 <label class="form-label small fw-semibold mb-0">주소 및 위치 좌표 <span class="text-danger">*</span></label>
-                                <button type="button" id="btnSearchAddress" class="btn btn-outline-success btn-sm">
-                                    <i class="bi bi-geo-alt me-1"></i>주소 검색 (다음 우편번호)
-                                </button>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <button type="button" id="btnSearchAddress" class="btn btn-outline-success btn-sm">
+                                        <i class="bi bi-geo-alt me-1"></i>주소 검색 (카카오 우편번호)
+                                    </button>
+                                    <button type="button" id="btnRegeocode" class="btn btn-outline-primary btn-sm"
+                                            th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}">
+                                        <i class="bi bi-crosshair me-1"></i>주소로 좌표 재조회
+                                    </button>
+                                </div>
                             </div>
                             <div id="geocodeStatus" class="small text-muted mb-2">
                                 주소 검색으로 시/도·구/시·상세주소를 자동 입력할 수 있습니다.
@@ -92,11 +98,19 @@
                                     <div class="invalid-feedback" th:if="${#fields.hasErrors('lon')}" th:errors="*{lon}"></div>
                                 </div>
                             </div>
+
+                            <!-- 카카오맵 위치 미리보기 (핀 드래그/클릭 보정 지원) -->
+                            <div th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}" class="mt-3">
+                                <div id="vintageMapPreview" class="vintage-map-preview rounded-2 border"></div>
+                                <div class="form-text small">
+                                    <i class="bi bi-info-circle me-1"></i>지도를 클릭하거나 핀을 드래그하면 위도·경도가 자동으로 보정됩니다.
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
 
-                <!-- 우측: 이미지 관리 (최대 10장) -->
+                <!-- 우측: 이미지 관리 (최소 1장 ~ 최대 10장) -->
                 <div class="col-12 col-lg-5">
                     <div class="card border-0 shadow-sm rounded-3">
                         <div class="card-body p-3 p-lg-4">
@@ -108,57 +122,96 @@
                             <!-- 기존 이미지 (수정 모드) -->
                             <div th:if="${isEdit and !#lists.isEmpty(existingImages)}" class="mb-3">
                                 <div class="small text-muted mb-2">
-                                    체크를 해제한 이미지는 저장 시 삭제됩니다. 대표 이미지가 삭제되면 남은 첫 이미지가 대표로 자동 승격됩니다.
+                                    라디오 버튼으로 <strong>대표 이미지</strong>를 직접 지정할 수 있으며, <strong>유지</strong> 체크를 해제한 이미지는 저장 시 삭제됩니다.
                                 </div>
                                 <div class="row g-2">
-                                    <div th:each="img : ${existingImages}" class="col-4 col-sm-3 col-lg-4">
-                                        <label class="existing-img-card d-block position-relative rounded-2 overflow-hidden border">
+                                    <div th:each="img : ${existingImages}" class="col-6 col-sm-4 col-lg-6">
+                                        <div class="existing-img-card position-relative rounded-2 overflow-hidden border bg-white">
                                             <img th:src="${img.imgPath}" alt="기존 이미지" class="w-100 existing-img-preview">
-                                            <span th:if="${img.vintageImgId == thumbnailId}"
-                                                  class="badge text-bg-success position-absolute top-0 start-0 m-1">대표</span>
-                                            <div class="p-1 bg-white d-flex align-items-center justify-content-center gap-1 small">
-                                                <input type="checkbox" class="form-check-input m-0 remain-img-checkbox"
-                                                       name="remainImgIdList" th:value="${img.vintageImgId}"
-                                                       th:checked="${form.remainImgIdList != null and form.remainImgIdList.contains(img.vintageImgId)}">
-                                                <span class="remain-img-label">유지</span>
+                                            <span class="badge text-bg-success position-absolute top-0 start-0 m-1 thumb-badge"
+                                                  th:classappend="${(form.thumbnailImgId != null ? form.thumbnailImgId : thumbnailId) != img.vintageImgId} ? ' d-none'">대표</span>
+                                            <div class="p-2 d-flex justify-content-between align-items-center gap-1 small border-top">
+                                                <label class="d-flex align-items-center gap-1 mb-0 cursor-pointer">
+                                                    <input type="checkbox" class="form-check-input m-0 remain-img-checkbox"
+                                                           name="remainImgIdList" th:value="${img.vintageImgId}"
+                                                           th:checked="${form.remainImgIdList != null and form.remainImgIdList.contains(img.vintageImgId)}">
+                                                    <span class="remain-img-label">유지</span>
+                                                </label>
+                                                <label class="d-flex align-items-center gap-1 mb-0 cursor-pointer text-success fw-semibold">
+                                                    <input type="radio" class="form-check-input m-0 thumb-radio"
+                                                           name="thumbnailImgId" th:value="${img.vintageImgId}"
+                                                           th:checked="${(form.thumbnailImgId != null ? form.thumbnailImgId : thumbnailId) == img.vintageImgId}">
+                                                    <span>대표</span>
+                                                </label>
                                             </div>
-                                        </label>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
 
-                            <!-- 신규 이미지 업로드 -->
+                            <!-- 신규 이미지 업로드 (누적 선택 + 개별 삭제) -->
                             <div class="mb-2">
                                 <label for="images" class="form-label small fw-semibold">
-                                    <span th:text="${isEdit} ? '새 이미지 추가 (선택)' : '매장 이미지 업로드 (최소 1장)'">매장 이미지 업로드</span>
+                                    <span th:text="${isEdit} ? '새 이미지 추가 (선택 · 누적 추가 가능)' : '매장 이미지 업로드 (최소 1장 · 누적 추가 가능)'">매장 이미지 업로드</span>
                                 </label>
                                 <input type="file" id="images" name="images" multiple
                                        accept=".jpg,.jpeg,.png,.webp,.gif"
                                        class="form-control form-control-sm"
                                        th:classappend="${#fields.hasErrors('images')} ? ' is-invalid'">
                                 <div class="invalid-feedback" th:if="${#fields.hasErrors('images')}" th:errors="*{images}"></div>
-                                <div class="form-text small">JPG, PNG, WebP, GIF / 장당 최대 10MB, 총 최대 10장</div>
+                                <div class="form-text small">JPG, PNG, WebP, GIF / 장당 최대 10MB, 최소 1장 ~ 총 최대 10장</div>
                             </div>
 
+                            <div id="imageValidationAlert" class="alert alert-warning py-1 px-2 small mt-2 mb-0 d-none" role="alert"></div>
                             <div id="newImagePreviewGrid" class="row g-2 mt-2"></div>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- 하단 저장 버튼 -->
-            <div class="d-flex flex-column flex-sm-row justify-content-end gap-2 mt-4">
-                <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary">취소</a>
-                <button type="submit" id="btnSubmitVintage" class="btn btn-success px-4 fw-semibold">
-                    <i class="bi bi-check-lg me-1"></i>
-                    <span th:text="${isEdit} ? '수정 내용 저장' : '빈티지 매장 등록'">저장</span>
-                </button>
+            <!-- 하단 액션 버튼 -->
+            <div class="d-flex flex-column-reverse flex-sm-row justify-content-between align-items-stretch align-items-sm-center gap-2 mt-4">
+                <div>
+                    <button th:if="${isEdit}" type="button" class="btn btn-outline-danger w-100 w-sm-auto"
+                            data-bs-toggle="modal" data-bs-target="#deleteVintageModal">
+                        <i class="bi bi-trash me-1"></i>매장 삭제
+                    </button>
+                </div>
+                <div class="d-flex flex-column flex-sm-row gap-2">
+                    <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary js-leave-guard">취소</a>
+                    <button type="submit" id="btnSubmitVintage" class="btn btn-success px-4 fw-semibold">
+                        <i class="bi bi-check-lg me-1"></i>
+                        <span th:text="${isEdit} ? '수정 내용 저장' : '빈티지 매장 등록'">저장</span>
+                    </button>
+                </div>
             </div>
         </form>
 
+        <!-- 수정 화면 내 매장 삭제 확인 모달 -->
+        <div th:if="${isEdit}" class="modal fade" id="deleteVintageModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">빈티지 매장 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong th:text="${form.name}">매장</strong> 매장을 삭제하시겠습니까?</p>
+                        <p class="small text-danger mb-0">연결된 이미지, 댓글, 좋아요가 모두 영구 삭제되며 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form th:action="@{/admin/vintages/{id}/delete(id=${vintageId})}" method="post" id="deleteVintageForm">
+                            <button type="submit" class="btn btn-danger btn-sm">영구 삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- 카카오(구 다음) 우편번호 SDK (API 키 불필요, t1.kakaocdn.net 사용) -->
         <script src="//t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
-        <!-- 카카오맵 Geocoder SDK (KAKAO_MAP_JS_KEY가 설정된 경우에만 로드) -->
+        <!-- 카카오맵 Geocoder & 지도 미리보기 SDK (KAKAO_MAP_JS_KEY가 설정된 경우에만 로드) -->
         <script th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}"
                 th:src="'//dapi.kakao.com/v2/maps/sdk.js?appkey=' + ${kakaoMapJsKey} + '&libraries=services&autoload=false'"></script>
         <script th:src="@{/admin/js/vintage-form.js}"></script>

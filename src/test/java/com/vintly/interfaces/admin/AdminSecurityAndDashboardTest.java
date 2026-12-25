@@ -149,4 +149,11 @@ class AdminSecurityAndDashboardTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("테스트 대상이 없습니다.")));
     }
+
+    @Test
+    @DisplayName("/favicon.ico는 비로그인 상태에서도 401로 차단되지 않는다.")
+    void faviconIsPermittedWithoutAuth() throws Exception {
+        mockMvc.perform(get("/favicon.ico"))
+                .andExpect(status().is(org.hamcrest.Matchers.not(401)));
+    }
 }

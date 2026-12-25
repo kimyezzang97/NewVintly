@@ -76,8 +76,18 @@ public class VintageRequest {
 
                 @Schema(description = "새로 업로드할 이미지들 (1MB 이하 권장)")
                 @Size(max = 10, message = "이미지는 10장 이하만 업로드 가능합니다.")
-                List<MultipartFile> imgList
+                List<MultipartFile> imgList,
+
+                @Schema(description = "직접 지정할 대표 이미지 ID (선택)")
+                Long thumbnailImgId
         ){
+            public UpdateVintage(
+                    String name, String state, String district, String detailAddr,
+                    BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList
+            ) {
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, null);
+            }
+
             public List<Long> remainImageIdList() {
                 return remainImgIdList;
             }

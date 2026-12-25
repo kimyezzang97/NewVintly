@@ -186,7 +186,11 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("기존 매장")))
                 .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage/1.jpg")))
-                .andExpect(content().string(containsString("대표")));
+                .andExpect(content().string(containsString("대표")))
+                .andExpect(content().string(containsString("name=\"thumbnailImgId\"")))
+                .andExpect(content().string(containsString("주소로 좌표 재조회")))
+                .andExpect(content().string(containsString("vintageMapPreview")))
+                .andExpect(content().string(containsString("매장 삭제")));
     }
 
     @Test
@@ -218,6 +222,7 @@ class AdminVintageControllerTest {
                         .param("lat", "37.566500")
                         .param("lon", "126.978000")
                         .param("remainImgIdList", "102")
+                        .param("thumbnailImgId", "102")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/vintages"))
@@ -227,7 +232,34 @@ class AdminVintageControllerTest {
         verify(vintageFacade).updateVintage(eq(10L), captor.capture());
         assertThat(captor.getValue().name()).isEqualTo("수정된 매장");
         assertThat(captor.getValue().remainImgIdList()).containsExactly(102L);
+        assertThat(captor.getValue().thumbnailImgId()).isEqualTo(102L);
         assertThat(captor.getValue().imgList()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("매장 수정 시 유지 이미지와 신규 이미지가 모두 0장이면 파사드를 호출하지 않고 오류 메시지를 표시한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void updateVintage_withZeroImages_returnsFormWithError() throws Exception {
+        Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+        ReflectionTestUtils.setField(vintage, "vintageId", 10L);
+        given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
+                new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg")
+        ));
+
+        mockMvc.perform(multipart("/admin/vintages/10")
+                        .param("name", "수정된 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "마포구")
+                        .param("detailAddr", "연남동 9-9")
+                        .param("lat", "37.566500")
+                        .param("lon", "126.978000")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("최소 1장")));
+
+        verify(vintageFacade, never()).updateVintage(any(), any());
     }
 
     @Test
@@ -253,6 +285,7 @@ class AdminVintageControllerTest {
                         .param("detailAddr", "연남동 9-9")
                         .param("lat", "37.566500")
                         .param("lon", "126.978000")
+                        .param("remainImgIdList", "101")
                         .with(csrf()))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("이미지는 최대 10장까지 업로드 가능합니다.")));
