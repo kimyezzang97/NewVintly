@@ -1,6 +1,11 @@
 package com.vintly.interfaces.admin;
 
+import com.vintly.application.admin.AdminDashboardFacade;
 import com.vintly.domain.member.repo.MemberRepository;
+import com.vintly.domain.report.ReportReason;
+import com.vintly.domain.report.ReportStatus;
+import com.vintly.domain.report.ReportTargetType;
+import com.vintly.domain.report.dto.ReportInfo;
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.config.security.SecurityConfig;
 import jakarta.persistence.EntityNotFoundException;
@@ -22,6 +27,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.mockito.BDDMockito.given;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -56,6 +62,7 @@ class AdminSecurityAndDashboardTest {
     @MockitoBean private JpaMetamodelMappingContext jpaMetamodelMappingContext;
     @MockitoBean private MemberRepository memberRepository;
     @MockitoBean private StringRedisTemplate stringRedisTemplate;
+    @MockitoBean private AdminDashboardFacade adminDashboardFacade;
 
     @Controller
     static class StubAdminErrorController {
@@ -102,15 +109,27 @@ class AdminSecurityAndDashboardTest {
     }
 
     @Test
-    @DisplayName("관리자(ROLE_ADMIN)는 /admin 대시보드에 200 OK로 진입하고 반응형 사이드바가 렌더링된다.")
+    @DisplayName("관리자(ROLE_ADMIN)는 /admin 대시보드에 200 OK로 진입하고 실데이터 통계와 최근 미처리 신고가 렌더링된다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void roleAdminCanAccessDashboard() throws Exception {
+        ReportInfo.AdminSummary recentReport = new ReportInfo.AdminSummary(
+                42L, 3L, "신고자", "r@test.com", ReportTargetType.BOARD, 7L,
+                ReportReason.SPAM, "광고 게시글입니다", ReportStatus.PENDING,
+                java.time.LocalDateTime.of(2026, 12, 25, 12, 0),
+                java.time.LocalDateTime.of(2026, 12, 25, 12, 0));
+        given(adminDashboardFacade.getDashboardStats()).willReturn(
+                new AdminDashboardFacade.DashboardStats(123, 4, 567, 89, 12, java.util.List.of(recentReport)));
+
         mockMvc.perform(get("/admin"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("Vintly Admin")))
                 .andExpect(content().string(containsString("offcanvas-lg")))
-                .andExpect(content().string(containsString("admin@vintly.co.kr")));
+                .andExpect(content().string(containsString("admin@vintly.co.kr")))
+                .andExpect(content().string(containsString("123")))
+                .andExpect(content().string(containsString("567")))
+                .andExpect(content().string(containsString("광고 게시글입니다")))
+                .andExpect(content().string(containsString("/admin/reports/42")));
     }
 
     @Test

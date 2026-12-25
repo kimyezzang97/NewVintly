@@ -2,7 +2,8 @@ package com.vintly.domain.member.repo;
 
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.Use;
-import com.vintly.domain.vintage.entity.Vintage;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.time.LocalDateTime;
@@ -37,4 +38,11 @@ public interface MemberRepository {
 
     // 조회 쿼리 없이 프록시로 참조만 걸기
     Member getReferenceById(Long memberId);
+
+    // 관리자용 회원 검색·상태 필터 페이징 조회
+    Page<Member> findAdminMembers(String keyword, Use status, Pageable pageable);
+
+    long countAll();
+
+    long countByUseStatus(Use useStatus);
 }

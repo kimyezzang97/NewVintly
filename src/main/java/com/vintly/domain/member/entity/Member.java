@@ -77,4 +77,21 @@ public class Member extends BaseEntity {
         this.deletedAt = deletedAt;
         this.useStatus = Use.X;
     }
+
+    /** 추방 해제 (Use.X → Use.Y) */
+    public void unbanMember() {
+        if (this.useStatus != Use.X) {
+            throw new IllegalStateException("추방(X) 상태인 회원만 추방 해제할 수 있습니다.");
+        }
+        this.useStatus = Use.Y;
+        this.deletedAt = null;
+    }
+
+    /** 권한 변경 (ROLE_USER ↔ ROLE_ADMIN) */
+    public void changeRole(String newRole) {
+        if (!"ROLE_USER".equals(newRole) && !"ROLE_ADMIN".equals(newRole)) {
+            throw new IllegalArgumentException("지원하지 않는 권한입니다: " + newRole);
+        }
+        this.role = newRole;
+    }
 }

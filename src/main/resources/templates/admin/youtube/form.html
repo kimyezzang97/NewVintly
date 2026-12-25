@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head(${pageTitle})}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a th:href="@{/admin/youtube-links}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>목록으로
+            </a>
+            <span class="small text-muted" th:if="${isEdit}" th:text="'링크 ID #' + ${linkId}"></span>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3 mx-auto" style="max-width: 720px;">
+            <div class="card-body p-3 p-lg-4">
+                <form th:action="${isEdit} ? @{/admin/youtube-links/{id}(id=${linkId})} : @{/admin/youtube-links}"
+                      th:object="${form}" method="post">
+
+                    <div class="mb-3">
+                        <label for="url" class="form-label small fw-semibold">유튜브 URL <span class="text-danger">*</span></label>
+                        <input type="url" id="url" th:field="*{url}"
+                               class="form-control" th:classappend="${#fields.hasErrors('url')} ? ' is-invalid'"
+                               placeholder="https://www.youtube.com/watch?v=..." required>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('url')}" th:errors="*{url}"></div>
+                        <div class="form-text small">일반 영상(`watch?v=`), 공유 링크(`youtu.be/`), 쇼츠(`shorts/`) 모두 지원합니다.</div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="title" class="form-label small fw-semibold">영상 제목 <span class="text-danger">*</span></label>
+                        <input type="text" id="title" th:field="*{title}"
+                               class="form-control" th:classappend="${#fields.hasErrors('title')} ? ' is-invalid'"
+                               placeholder="예: 성수동 빈티지 샵 투어 TOP 5" required>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('title')}" th:errors="*{title}"></div>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="description" class="form-label small fw-semibold">설명 (선택)</label>
+                        <textarea id="description" th:field="*{description}" rows="4"
+                                  class="form-control" th:classappend="${#fields.hasErrors('description')} ? ' is-invalid'"
+                                  placeholder="영상에 대한 간단한 소개를 입력하세요."></textarea>
+                        <div class="invalid-feedback" th:if="${#fields.hasErrors('description')}" th:errors="*{description}"></div>
+                    </div>
+
+                    <div class="form-check form-switch mb-4">
+                        <input class="form-check-input" type="checkbox" role="switch" id="ad" th:field="*{ad}">
+                        <label class="form-check-label small fw-semibold" for="ad">광고(AD) 콘텐츠 표시</label>
+                    </div>
+
+                    <div class="d-flex flex-column-reverse flex-sm-row justify-content-between gap-2">
+                        <div>
+                            <button th:if="${isEdit}" type="button" class="btn btn-outline-danger w-100 w-sm-auto"
+                                    data-bs-toggle="modal" data-bs-target="#deleteYoutubeModal">
+                                <i class="bi bi-trash me-1"></i>삭제
+                            </button>
+                        </div>
+                        <div class="d-flex flex-column flex-sm-row gap-2">
+                            <a th:href="@{/admin/youtube-links}" class="btn btn-outline-secondary">취소</a>
+                            <button type="submit" class="btn btn-success px-4 fw-semibold">
+                                <i class="bi bi-check-lg me-1"></i>
+                                <span th:text="${isEdit} ? '수정 내용 저장' : '유튜브 링크 등록'">저장</span>
+                            </button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 수정 화면 내 삭제 확인 모달 -->
+        <div th:if="${isEdit}" class="modal fade" id="deleteYoutubeModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">유튜브 링크 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong th:text="${form.title}">링크</strong>를 삭제하시겠습니까?</p>
+                        <p class="small text-danger mb-0">삭제된 항목은 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form th:action="@{/admin/youtube-links/{id}/delete(id=${linkId})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm">삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

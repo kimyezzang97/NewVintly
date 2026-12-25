@@ -53,4 +53,9 @@ public class BoardRepositoryImpl implements BoardRepository {
     public void anonymizeMemberInBoards(Member member, String deletedNickname) {
         boardJpaRepository.anonymizeMemberInBoards(member, deletedNickname);
     }
+
+    @Override
+    public long count() {
+        return boardJpaRepository.count();
+    }
 }

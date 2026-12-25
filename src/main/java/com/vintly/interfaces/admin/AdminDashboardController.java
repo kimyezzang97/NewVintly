@@ -1,5 +1,6 @@
 package com.vintly.interfaces.admin;
 
+import com.vintly.application.admin.AdminDashboardFacade;
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -10,6 +11,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 @Controller
 @RequestMapping("/admin")
 public class AdminDashboardController {
+
+    private final AdminDashboardFacade adminDashboardFacade;
+
+    public AdminDashboardController(AdminDashboardFacade adminDashboardFacade) {
+        this.adminDashboardFacade = adminDashboardFacade;
+    }
 
     @GetMapping("/login")
     public String loginPage(
@@ -26,9 +33,17 @@ public class AdminDashboardController {
 
     @GetMapping({"", "/"})
     public String dashboard(Authentication authentication, Model model) {
+        AdminDashboardFacade.DashboardStats stats = adminDashboardFacade.getDashboardStats();
+
         model.addAttribute("activeMenu", "dashboard");
         model.addAttribute("pageTitle", "대시보드");
         model.addAttribute("adminEmail", authentication != null ? authentication.getName() : "");
+        model.addAttribute("vintageCount", stats.vintageCount());
+        model.addAttribute("pendingReportCount", stats.pendingReportCount());
+        model.addAttribute("memberCount", stats.memberCount());
+        model.addAttribute("boardCount", stats.boardCount());
+        model.addAttribute("youtubeCount", stats.youtubeCount());
+        model.addAttribute("recentPendingReports", stats.recentPendingReports());
         return "admin/dashboard";
     }
 }

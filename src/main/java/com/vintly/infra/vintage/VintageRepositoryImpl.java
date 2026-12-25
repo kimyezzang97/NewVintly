@@ -50,4 +50,9 @@ public class VintageRepositoryImpl implements VintageRepository {
         return vintageJpaRepository.getReferenceById(vintageId);
     }
 
+    @Override
+    public long count() {
+        return vintageJpaRepository.count();
+    }
+
 }

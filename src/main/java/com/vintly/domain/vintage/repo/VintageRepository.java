@@ -25,4 +25,6 @@ public interface VintageRepository {
 
     // 조회 쿼리 없이 프록시로 참조만 걸기
     Vintage getReferenceById(Long vintageId);
+
+    long count();
 }
