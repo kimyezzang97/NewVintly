@@ -132,7 +132,7 @@ public class SecurityConfig {
                                 //.requestMatchers("/api/v1/vintages/**").permitAll()
                                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                                 .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
-                                .requestMatchers("/", "/favicon.ico").permitAll()
+                                .requestMatchers("/", "/favicon.ico", "/robots.txt").permitAll()
                                 // /error forward는 JWTFilter가 재실행되지 않아, 막으면 실제 에러가 401로 덮어써짐
                                 .requestMatchers("/error").permitAll()
                                 // ADMIN 전용

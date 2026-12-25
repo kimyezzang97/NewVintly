@@ -1,0 +1,6 @@
+User-agent: *
+Disallow: /admin/
+Disallow: /api/
+Disallow: /swagger-ui/
+Disallow: /v3/api-docs/
+Disallow: /actuator/

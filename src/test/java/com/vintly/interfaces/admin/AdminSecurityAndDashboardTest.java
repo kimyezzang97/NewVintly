@@ -181,4 +181,14 @@ class AdminSecurityAndDashboardTest {
                 .andExpect(content().string(containsString("/favicon.ico")))
                 .andExpect(content().string(containsString("/admin/img/favicon.png")));
     }
+
+    @Test
+    @DisplayName("/robots.txt는 비로그인 상태에서도 200 OK로 서빙되며 /admin/, /api/, /swagger-ui/ 크롤링을 차단한다.")
+    void robotsTxtIsPermittedAndDisallowsAdminAndApi() throws Exception {
+        mockMvc.perform(get("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Disallow: /admin/")))
+                .andExpect(content().string(containsString("Disallow: /api/")))
+                .andExpect(content().string(containsString("Disallow: /swagger-ui/")));
+    }
 }
