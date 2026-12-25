@@ -108,26 +108,36 @@
                                         th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_ADMIN',data-title='관리자 권한 부여',data-body=${m.email} + ' 계정에 ROLE_ADMIN 권한을 부여하시겠습니까?',data-btn-text='권한 부여',data-btn-class='btn-primary'">
                                     관리자 지정
                                 </button>
-                                <button th:if="${m.role == 'ROLE_ADMIN'}" type="button"
-                                        class="btn btn-outline-secondary btn-sm"
-                                        th:disabled="${isSelf}"
-                                        data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                        th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_USER',data-title='관리자 권한 해제',data-body=${m.email} + ' 계정을 일반 회원(ROLE_USER)으로 변경하시겠습니까?',data-btn-text='권한 해제',data-btn-class='btn-secondary'">
-                                    권한 해제
-                                </button>
+                                <span class="d-inline-block"
+                                      th:if="${m.role == 'ROLE_ADMIN'}"
+                                      th:attr="title=${isSelf} ? '본인 계정은 변경할 수 없습니다' : null">
+                                    <button type="button"
+                                            class="btn btn-outline-secondary btn-sm"
+                                            th:disabled="${isSelf}"
+                                            th:style="${isSelf} ? 'pointer-events: none;' : null"
+                                            data-bs-toggle="modal" data-bs-target="#memberActionModal"
+                                            th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_USER',data-title='관리자 권한 해제',data-body=${m.email} + ' 계정을 일반 회원(ROLE_USER)으로 변경하시겠습니까?',data-btn-text='권한 해제',data-btn-class='btn-secondary'">
+                                        권한 해제
+                                    </button>
+                                </span>
 
                                 <!-- 추방 / 추방 해제 버튼 -->
-                                <button th:if="${m.useStatus == null or m.useStatus.name() != 'X'}" type="button"
-                                        class="btn btn-outline-danger btn-sm"
-                                        th:disabled="${isSelf}"
-                                        data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                        th:attr="data-action=@{/admin/members/{id}/ban(id=${m.memberId})},data-role='',data-title='회원 추방',data-body=${m.email} + ' 회원을 추방하시겠습니까? 기존 Refresh 토큰이 즉시 폐기됩니다.',data-btn-text='추방',data-btn-class='btn-danger'">
-                                    추방
-                                </button>
+                                <span class="d-inline-block"
+                                      th:if="${m.useStatus == null or m.useStatus.name() != 'X'}"
+                                      th:attr="title=${isSelf} ? '본인 계정은 변경할 수 없습니다' : null">
+                                    <button type="button"
+                                            class="btn btn-outline-danger btn-sm"
+                                            th:disabled="${isSelf}"
+                                            th:style="${isSelf} ? 'pointer-events: none;' : null"
+                                            data-bs-toggle="modal" data-bs-target="#memberActionModal"
+                                            th:attr="data-action=@{/admin/members/{id}/ban(id=${m.memberId})},data-role='',data-title='회원 추방',data-body=${m.email} + ' 회원을 추방하시겠습니까? 기존 Access/Refresh 토큰이 즉시 무효화됩니다.',data-btn-text='추방',data-btn-class='btn-danger'">
+                                        추방
+                                    </button>
+                                </span>
                                 <button th:if="${m.useStatus != null and m.useStatus.name() == 'X'}" type="button"
                                         class="btn btn-outline-success btn-sm"
                                         data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                        th:attr="data-action=@{/admin/members/{id}/unban(id=${m.memberId})},data-role='',data-title='추방 해제',data-body=${m.email} + ' 회원의 추방을 해제하고 정상(Y) 상태로 복구하시겠습니까?',data-btn-text='추방 해제',data-btn-class='btn-success'">
+                                        th:attr="data-action=@{/admin/members/{id}/unban(id=${m.memberId})},data-role='',data-title='추방 해제',data-body=${m.email} + ' 회원의 추방을 해제하고 원래 상태(정상/인증대기)로 복구하시겠습니까?',data-btn-text='추방 해제',data-btn-class='btn-success'">
                                     복구
                                 </button>
                             </div>
@@ -172,24 +182,34 @@
                                 th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_ADMIN',data-title='관리자 권한 부여',data-body=${m.email} + ' 계정에 ROLE_ADMIN 권한을 부여하시겠습니까?',data-btn-text='권한 부여',data-btn-class='btn-primary'">
                             관리자 지정
                         </button>
-                        <button th:if="${m.role == 'ROLE_ADMIN'}" type="button"
-                                class="btn btn-outline-secondary btn-sm flex-grow-1"
-                                th:disabled="${isSelf}"
-                                data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_USER',data-title='관리자 권한 해제',data-body=${m.email} + ' 계정을 일반 회원(ROLE_USER)으로 변경하시겠습니까?',data-btn-text='권한 해제',data-btn-class='btn-secondary'">
-                            권한 해제
-                        </button>
-                        <button th:if="${m.useStatus == null or m.useStatus.name() != 'X'}" type="button"
-                                class="btn btn-outline-danger btn-sm flex-grow-1"
-                                th:disabled="${isSelf}"
-                                data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                th:attr="data-action=@{/admin/members/{id}/ban(id=${m.memberId})},data-role='',data-title='회원 추방',data-body=${m.email} + ' 회원을 추방하시겠습니까? 기존 Refresh 토큰이 즉시 폐기됩니다.',data-btn-text='추방',data-btn-class='btn-danger'">
-                            추방
-                        </button>
+                        <span class="flex-grow-1 d-grid"
+                              th:if="${m.role == 'ROLE_ADMIN'}"
+                              th:attr="title=${isSelf} ? '본인 계정은 변경할 수 없습니다' : null">
+                            <button type="button"
+                                    class="btn btn-outline-secondary btn-sm"
+                                    th:disabled="${isSelf}"
+                                    th:style="${isSelf} ? 'pointer-events: none;' : null"
+                                    data-bs-toggle="modal" data-bs-target="#memberActionModal"
+                                    th:attr="data-action=@{/admin/members/{id}/role(id=${m.memberId})},data-role='ROLE_USER',data-title='관리자 권한 해제',data-body=${m.email} + ' 계정을 일반 회원(ROLE_USER)으로 변경하시겠습니까?',data-btn-text='권한 해제',data-btn-class='btn-secondary'">
+                                권한 해제
+                            </button>
+                        </span>
+                        <span class="flex-grow-1 d-grid"
+                              th:if="${m.useStatus == null or m.useStatus.name() != 'X'}"
+                              th:attr="title=${isSelf} ? '본인 계정은 변경할 수 없습니다' : null">
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm"
+                                    th:disabled="${isSelf}"
+                                    th:style="${isSelf} ? 'pointer-events: none;' : null"
+                                    data-bs-toggle="modal" data-bs-target="#memberActionModal"
+                                    th:attr="data-action=@{/admin/members/{id}/ban(id=${m.memberId})},data-role='',data-title='회원 추방',data-body=${m.email} + ' 회원을 추방하시겠습니까? 기존 Access/Refresh 토큰이 즉시 무효화됩니다.',data-btn-text='추방',data-btn-class='btn-danger'">
+                                추방
+                            </button>
+                        </span>
                         <button th:if="${m.useStatus != null and m.useStatus.name() == 'X'}" type="button"
                                 class="btn btn-outline-success btn-sm flex-grow-1"
                                 data-bs-toggle="modal" data-bs-target="#memberActionModal"
-                                th:attr="data-action=@{/admin/members/{id}/unban(id=${m.memberId})},data-role='',data-title='추방 해제',data-body=${m.email} + ' 회원의 추방을 해제하고 정상(Y) 상태로 복구하시겠습니까?',data-btn-text='추방 해제',data-btn-class='btn-success'">
+                                th:attr="data-action=@{/admin/members/{id}/unban(id=${m.memberId})},data-role='',data-title='추방 해제',data-body=${m.email} + ' 회원의 추방을 해제하고 원래 상태(정상/인증대기)로 복구하시겠습니까?',data-btn-text='추방 해제',data-btn-class='btn-success'">
                             복구
                         </button>
                     </div>

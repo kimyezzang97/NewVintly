@@ -15,7 +15,10 @@ public class AdminYoutubeForm {
 
     @NotBlank(message = "유튜브 URL을 입력해 주세요.")
     @Size(max = 500, message = "URL은 500자 이하로 입력해 주세요.")
-    @Pattern(regexp = "^https?://.+", message = "http:// 또는 https://로 시작하는 올바른 URL을 입력해 주세요.")
+    @Pattern(
+            regexp = "^https?://(?:(?:www\\.|m\\.)?youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\\.be/)[A-Za-z0-9_-]{11}(?:[/?&#].*)?$",
+            message = "올바른 유튜브 영상 URL(youtube.com 또는 youtu.be)을 입력해 주세요."
+    )
     private String url;
 
     @NotBlank(message = "제목을 입력해 주세요.")

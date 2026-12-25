@@ -28,6 +28,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
@@ -54,13 +55,15 @@ class AdminYoutubeControllerTest {
     @MockitoBean private YoutubeLinkService youtubeLinkService;
 
     @Test
-    @DisplayName("유튜브 URL 형식(watch, youtu.be, shorts)에서 썸네일 URL을 정확히 추출한다.")
+    @DisplayName("유튜브 URL 형식(watch, youtu.be, shorts, live)에서 썸네일 URL을 정확히 추출한다.")
     void extractThumbnailUrl_supportsMultipleFormats() {
         assertThat(AdminYoutubeController.extractThumbnailUrl("https://www.youtube.com/watch?v=dQw4w9WgXcQ"))
                 .isEqualTo("https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
         assertThat(AdminYoutubeController.extractThumbnailUrl("https://youtu.be/dQw4w9WgXcQ?si=abc"))
                 .isEqualTo("https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
         assertThat(AdminYoutubeController.extractThumbnailUrl("https://www.youtube.com/shorts/dQw4w9WgXcQ"))
+                .isEqualTo("https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
+        assertThat(AdminYoutubeController.extractThumbnailUrl("https://www.youtube.com/live/dQw4w9WgXcQ"))
                 .isEqualTo("https://img.youtube.com/vi/dQw4w9WgXcQ/mqdefault.jpg");
         assertThat(AdminYoutubeController.extractThumbnailUrl("https://example.com/other")).isNull();
     }
@@ -102,15 +105,26 @@ class AdminYoutubeControllerTest {
     }
 
     @Test
-    @DisplayName("잘못된 URL 형식으로 등록 시도 시 검증 오류와 함께 폼 화면을 유지한다.")
+    @DisplayName("유튜브 등록 폼은 백틱 없이 code 태그 안내 문구와 실시간 썸네일 미리보기 영역을 렌더링한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
-    void create_invalidUrl_returnsFormWithError() throws Exception {
+    void createForm_rendersCodeGuideAndPreviewArea() throws Exception {
+        mockMvc.perform(get("/admin/youtube-links/new"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("<code>watch?v=</code>")))
+                .andExpect(content().string(not(containsString("`watch?v=`"))))
+                .andExpect(content().string(containsString("youtubePreviewBox")));
+    }
+
+    @Test
+    @DisplayName("유튜브가 아닌 일반 URL이나 잘못된 스킴으로 등록 시도 시 검증 오류와 함께 폼 화면을 유지한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void create_nonYoutubeUrl_returnsFormWithError() throws Exception {
         mockMvc.perform(post("/admin/youtube-links")
-                        .param("url", "javascript:alert(1)")
-                        .param("title", "잘못된 링크")
+                        .param("url", "https://example.com/not-youtube")
+                        .param("title", "일반 사이트 링크")
                         .with(csrf()))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("http:// 또는 https://")));
+                .andExpect(content().string(containsString("올바른 유튜브 영상 URL")));
 
         verify(youtubeLinkService, never()).create(any(), any(), any(), any(Boolean.class));
     }

@@ -3,6 +3,8 @@ package com.vintly.infra.vintage;
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
 import com.vintly.domain.vintage.repo.VintageRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -48,6 +50,21 @@ public class VintageRepositoryImpl implements VintageRepository {
     @Override
     public Vintage getReferenceById(Long vintageId) {
         return vintageJpaRepository.getReferenceById(vintageId);
+    }
+
+    @Override
+    public Page<VintageInfo.AdminSummary> findAdminVintages(
+            String keyword,
+            String state,
+            String district,
+            Pageable pageable
+    ) {
+        return vintageQueryDslRepository.findAdminVintages(keyword, state, district, pageable);
+    }
+
+    @Override
+    public List<String> findDistinctStates() {
+        return vintageQueryDslRepository.findDistinctStates();
     }
 
     @Override

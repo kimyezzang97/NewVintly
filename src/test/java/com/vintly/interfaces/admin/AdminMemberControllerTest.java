@@ -68,6 +68,7 @@ class AdminMemberControllerTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("admin@vintly.co.kr")))
                 .andExpect(content().string(containsString("본인")))
+                .andExpect(content().string(containsString("본인 계정은 변경할 수 없습니다")))
                 .andExpect(content().string(containsString("빈티지유저")));
     }
 
@@ -97,13 +98,15 @@ class AdminMemberControllerTest {
     }
 
     @Test
-    @DisplayName("회원 추방 해제 POST 시 unbanMember를 호출하고 목록으로 리다이렉트한다.")
+    @DisplayName("회원 추방 해제 POST 시 unbanMember를 호출하고 복구 상태 메시지와 함께 목록으로 리다이렉트한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void unban_callsFacadeAndRedirects() throws Exception {
+        given(adminMemberFacade.unbanMember(2L)).willReturn(Use.Y);
+
         mockMvc.perform(post("/admin/members/2/unban").with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/members"))
-                .andExpect(flash().attributeExists("successMessage"));
+                .andExpect(flash().attribute("successMessage", "회원 추방이 해제되어 사용(Y) 상태로 복구되었습니다."));
 
         verify(adminMemberFacade).unbanMember(2L);
     }

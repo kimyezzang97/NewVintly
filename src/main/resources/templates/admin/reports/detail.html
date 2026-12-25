@@ -81,7 +81,10 @@
                         <div th:if="${!target.exists}" class="alert alert-secondary mb-0">
                             <i class="bi bi-info-circle me-1"></i>
                             <strong th:text="${target.title}">이미 삭제된 콘텐츠입니다.</strong>
-                            <div class="small mt-1">원본 작성자 또는 관리자에 의해 이미 삭제된 콘텐츠입니다. 신고 상태만 승인/기각 처리할 수 있습니다.</div>
+                            <div class="small mt-1">
+                                원본 작성자 또는 관리자에 의해 삭제된 콘텐츠입니다.
+                                <span th:if="${report.status.name() == 'PENDING'}">신고 상태만 승인/기각 처리할 수 있습니다.</span>
+                            </div>
                         </div>
 
                         <!-- 존재하는 원문 -->
@@ -118,20 +121,20 @@
                     <div class="d-flex flex-column flex-sm-row gap-2">
                         <button type="button" class="btn btn-danger btn-sm px-3 fw-semibold"
                                 th:disabled="${!target.exists}"
-                                data-bs-toggle="modal" data-bs-target="#acceptDeleteModal">
+                                data-bs-toggle="modal" data-bs-target="#resolveReportModal"
+                                th:attr="data-action=@{/admin/reports/{id}/accept(id=${report.reportId})},data-delete-target='true',data-title='신고 승인 및 대상 콘텐츠 삭제',data-body='이 신고를 승인하고 신고된 ' + ${target.typeLabel} + '을(를) 즉시 영구 삭제하시겠습니까?',data-warning='삭제된 콘텐츠(게시글의 첨부 이미지·댓글·좋아요 또는 최상위 댓글의 대댓글 포함)와 신고 상태는 복구할 수 없습니다.',data-btn-text='승인 및 영구 삭제',data-btn-class='btn-danger'">
                             <i class="bi bi-trash me-1"></i>승인 + 대상 삭제
                         </button>
-                        <form th:action="@{/admin/reports/{id}/accept(id=${report.reportId})}" method="post" class="d-grid">
-                            <input type="hidden" name="deleteTarget" value="false">
-                            <button type="submit" class="btn btn-success btn-sm px-3 fw-semibold">
-                                <i class="bi bi-check-lg me-1"></i>승인 (유지)
-                            </button>
-                        </form>
-                        <form th:action="@{/admin/reports/{id}/reject(id=${report.reportId})}" method="post" class="d-grid">
-                            <button type="submit" class="btn btn-outline-secondary btn-sm px-3 fw-semibold">
-                                <i class="bi bi-x-lg me-1"></i>기각
-                            </button>
-                        </form>
+                        <button type="button" class="btn btn-success btn-sm px-3 fw-semibold"
+                                data-bs-toggle="modal" data-bs-target="#resolveReportModal"
+                                th:attr="data-action=@{/admin/reports/{id}/accept(id=${report.reportId})},data-delete-target='false',data-title='신고 승인 (콘텐츠 유지)',data-body='대상 콘텐츠는 유지한 채 이 신고를 처리 완료(승인)하시겠습니까?',data-warning='처리 완료된 신고는 상태를 되돌릴 수 없습니다.',data-btn-text='승인 확정',data-btn-class='btn-success'">
+                            <i class="bi bi-check-lg me-1"></i>승인 (유지)
+                        </button>
+                        <button type="button" class="btn btn-outline-secondary btn-sm px-3 fw-semibold"
+                                data-bs-toggle="modal" data-bs-target="#resolveReportModal"
+                                th:attr="data-action=@{/admin/reports/{id}/reject(id=${report.reportId})},data-delete-target='',data-title='신고 기각',data-body='이 신고를 기각 처리하시겠습니까?',data-warning='기각된 신고는 상태를 되돌릴 수 없습니다.',data-btn-text='기각 확정',data-btn-class='btn-secondary'">
+                            <i class="bi bi-x-lg me-1"></i>기각
+                        </button>
                     </div>
                 </div>
 
@@ -145,29 +148,63 @@
             </div>
         </div>
 
-        <!-- 승인 + 대상 콘텐츠 삭제 확인 모달 -->
-        <div th:if="${report.status.name() == 'PENDING' and target.exists}"
-             class="modal fade" id="acceptDeleteModal" tabindex="-1" aria-hidden="true">
+        <!-- 공용 신고 처리 확인 모달 (승인+삭제 / 승인(유지) / 기각) -->
+        <div th:if="${report.status.name() == 'PENDING'}"
+             class="modal fade" id="resolveReportModal" tabindex="-1" aria-hidden="true">
             <div class="modal-dialog modal-dialog-centered">
                 <div class="modal-content">
                     <div class="modal-header">
-                        <h2 class="modal-title h6 fw-bold">신고 승인 및 대상 콘텐츠 삭제</h2>
+                        <h2 class="modal-title h6 fw-bold" id="resolveReportModalTitle">신고 처리 확인</h2>
                         <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
                     </div>
                     <div class="modal-body">
-                        <p class="mb-1">이 신고를 승인하고 신고된 <strong th:text="${target.typeLabel}">콘텐츠</strong>를 즉시 삭제하시겠습니까?</p>
-                        <p class="small text-danger mb-0">삭제된 콘텐츠(게시글의 경우 첨부 이미지·댓글·좋아요 포함, 최상위 댓글의 경우 대댓글 포함)는 복구할 수 없습니다.</p>
+                        <p class="mb-1" id="resolveReportModalBody"></p>
+                        <p class="small text-danger mb-0" id="resolveReportModalWarning"></p>
                     </div>
                     <div class="modal-footer">
                         <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
-                        <form th:action="@{/admin/reports/{id}/accept(id=${report.reportId})}" method="post">
-                            <input type="hidden" name="deleteTarget" value="true">
-                            <button type="submit" class="btn btn-danger btn-sm">승인 및 영구 삭제</button>
+                        <form id="resolveReportForm" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <input type="hidden" id="resolveReportDeleteTarget" name="deleteTarget" value="" disabled>
+                            <button type="submit" id="resolveReportSubmitBtn" class="btn btn-danger btn-sm">확인</button>
                         </form>
                     </div>
                 </div>
             </div>
         </div>
+
+        <script th:if="${report.status.name() == 'PENDING'}">
+            document.addEventListener('DOMContentLoaded', function () {
+                const modal = document.getElementById('resolveReportModal');
+                if (!modal) return;
+                modal.addEventListener('show.bs.modal', function (event) {
+                    const btn = event.relatedTarget;
+                    const action = btn.getAttribute('data-action');
+                    const deleteTarget = btn.getAttribute('data-delete-target') || '';
+                    const title = btn.getAttribute('data-title') || '신고 처리 확인';
+                    const body = btn.getAttribute('data-body') || '';
+                    const warning = btn.getAttribute('data-warning') || '';
+                    const btnText = btn.getAttribute('data-btn-text') || '확인';
+                    const btnClass = btn.getAttribute('data-btn-class') || 'btn-danger';
+
+                    document.getElementById('resolveReportForm').setAttribute('action', action);
+                    const deleteInput = document.getElementById('resolveReportDeleteTarget');
+                    if (deleteTarget) {
+                        deleteInput.value = deleteTarget;
+                        deleteInput.disabled = false;
+                    } else {
+                        deleteInput.value = '';
+                        deleteInput.disabled = true;
+                    }
+                    document.getElementById('resolveReportModalTitle').textContent = title;
+                    document.getElementById('resolveReportModalBody').textContent = body;
+                    document.getElementById('resolveReportModalWarning').textContent = warning;
+                    const submitBtn = document.getElementById('resolveReportSubmitBtn');
+                    submitBtn.textContent = btnText;
+                    submitBtn.className = 'btn btn-sm ' + btnClass;
+                });
+            });
+        </script>
     </section>
 </div>
 </body>

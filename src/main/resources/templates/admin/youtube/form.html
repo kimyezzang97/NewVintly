@@ -22,7 +22,24 @@
                                class="form-control" th:classappend="${#fields.hasErrors('url')} ? ' is-invalid'"
                                placeholder="https://www.youtube.com/watch?v=..." required>
                         <div class="invalid-feedback" th:if="${#fields.hasErrors('url')}" th:errors="*{url}"></div>
-                        <div class="form-text small">일반 영상(`watch?v=`), 공유 링크(`youtu.be/`), 쇼츠(`shorts/`) 모두 지원합니다.</div>
+                        <div class="form-text small">
+                            일반 영상(<code>watch?v=</code>), 공유 링크(<code>youtu.be/</code>), 쇼츠(<code>shorts/</code>), 라이브(<code>live/</code>) 모두 지원합니다.
+                        </div>
+                        <!-- 실시간 썸네일 미리보기 -->
+                        <div id="youtubePreviewBox" class="mt-2 d-none">
+                            <div class="d-flex flex-column flex-sm-row align-items-sm-center gap-2 p-2 bg-light border rounded-2">
+                                <img id="youtubePreviewImg" src="" alt="유튜브 썸네일 미리보기"
+                                     class="rounded-2 border flex-shrink-0"
+                                     style="width: 160px; aspect-ratio: 16 / 9; object-fit: cover;">
+                                <div class="small">
+                                    <div class="text-success fw-semibold"><i class="bi bi-check-circle me-1"></i>유효한 유튜브 영상 URL입니다.</div>
+                                    <div class="text-muted">영상 ID: <code id="youtubePreviewVideoId"></code></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="youtubeUrlWarning" class="small text-warning mt-1 d-none">
+                            <i class="bi bi-exclamation-triangle me-1"></i>유튜브 영상 ID를 인식할 수 없습니다. <code>youtube.com</code> 또는 <code>youtu.be</code> 영상 링크를 입력해 주세요.
+                        </div>
                     </div>
 
                     <div class="mb-3">
@@ -86,6 +103,42 @@
                 </div>
             </div>
         </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const urlInput = document.getElementById('url');
+                const previewBox = document.getElementById('youtubePreviewBox');
+                const previewImg = document.getElementById('youtubePreviewImg');
+                const previewVideoId = document.getElementById('youtubePreviewVideoId');
+                const warningEl = document.getElementById('youtubeUrlWarning');
+                if (!urlInput || !previewBox) return;
+
+                const YT_REGEX = /^https?:\/\/(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?(?:.*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})(?:[/?&#].*)?$/;
+
+                function updatePreview() {
+                    const val = (urlInput.value || '').trim();
+                    if (!val) {
+                        previewBox.classList.add('d-none');
+                        warningEl.classList.add('d-none');
+                        return;
+                    }
+                    const match = val.match(YT_REGEX);
+                    if (match && match[1]) {
+                        previewImg.src = 'https://img.youtube.com/vi/' + match[1] + '/mqdefault.jpg';
+                        previewVideoId.textContent = match[1];
+                        previewBox.classList.remove('d-none');
+                        warningEl.classList.add('d-none');
+                    } else {
+                        previewBox.classList.add('d-none');
+                        warningEl.classList.remove('d-none');
+                    }
+                }
+
+                urlInput.addEventListener('input', updatePreview);
+                urlInput.addEventListener('change', updatePreview);
+                updatePreview();
+            });
+        </script>
     </section>
 </div>
 </body>

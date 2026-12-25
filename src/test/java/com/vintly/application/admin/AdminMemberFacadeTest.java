@@ -36,7 +36,7 @@ class AdminMemberFacadeTest {
     }
 
     @Test
-    @DisplayName("다른 회원을 추방하면 Use.X + deletedAt이 설정되고 Redis Refresh 토큰이 폐기된다.")
+    @DisplayName("다른 회원을 추방하면 Use.X + deletedAt이 설정되고 Redis Refresh 폐기 및 Access 즉시 무효화가 호출된다.")
     void banMember_setsBannedAndDeletesRefreshToken() {
         Member target = member(2L, "user@test.com", "ROLE_USER", Use.Y);
         given(memberRepository.findById(2L)).willReturn(Optional.of(target));
@@ -46,6 +46,7 @@ class AdminMemberFacadeTest {
         assertThat(target.getUseStatus()).isEqualTo(Use.X);
         assertThat(target.getDeletedAt()).isNotNull();
         verify(authService).deleteRefreshToken("user@test.com");
+        verify(authService).revokeAccessToken(2L);
     }
 
     @Test
@@ -63,15 +64,32 @@ class AdminMemberFacadeTest {
     }
 
     @Test
-    @DisplayName("추방된 회원을 추방 해제하면 Use.Y로 복구되고 deletedAt이 초기화된다.")
+    @DisplayName("이메일 인증 완료 후 추방된 회원을 복구하면 Use.Y로 복구되고 deletedAt 및 Access 무효화 키가 제거된다.")
     void unbanMember_restoresActiveAndClearsDeletedAt() {
         Member banned = member(2L, "user@test.com", "ROLE_USER", Use.X);
         given(memberRepository.findById(2L)).willReturn(Optional.of(banned));
 
-        adminMemberFacade.unbanMember(2L);
+        Use restored = adminMemberFacade.unbanMember(2L);
 
+        assertThat(restored).isEqualTo(Use.Y);
         assertThat(banned.getUseStatus()).isEqualTo(Use.Y);
         assertThat(banned.getDeletedAt()).isNull();
+        verify(authService).clearAccessTokenRevocation(2L);
+    }
+
+    @Test
+    @DisplayName("이메일 미인증(emailCode 존재) 상태에서 추방된 회원을 복구하면 Use.K로 원복되어 인증 우회가 차단된다.")
+    void unbanMember_unverifiedAccount_restoresPendingInsteadOfActive() {
+        Member bannedUnverified = new Member(4L, "pending@test.com", "pw", "pendingNick",
+                "654321", "ROLE_USER", Use.X, LocalDateTime.now().minusHours(2), null);
+        given(memberRepository.findById(4L)).willReturn(Optional.of(bannedUnverified));
+
+        Use restored = adminMemberFacade.unbanMember(4L);
+
+        assertThat(restored).isEqualTo(Use.K);
+        assertThat(bannedUnverified.getUseStatus()).isEqualTo(Use.K);
+        assertThat(bannedUnverified.getDeletedAt()).isNull();
+        verify(authService).clearAccessTokenRevocation(4L);
     }
 
     @Test
@@ -98,7 +116,7 @@ class AdminMemberFacadeTest {
     }
 
     @Test
-    @DisplayName("다른 관리자를 ROLE_USER로 강등하면 권한이 변경되고 Redis Refresh 토큰이 폐기된다.")
+    @DisplayName("다른 관리자를 ROLE_USER로 강등하면 권한이 변경되고 Refresh 폐기 및 Access 즉시 무효화가 호출된다.")
     void changeRole_demoteOtherAdmin_revokesRefreshToken() {
         Member otherAdmin = member(3L, "subadmin@test.com", "ROLE_ADMIN", Use.Y);
         given(memberRepository.findById(3L)).willReturn(Optional.of(otherAdmin));
@@ -107,6 +125,7 @@ class AdminMemberFacadeTest {
 
         assertThat(otherAdmin.getRole()).isEqualTo("ROLE_USER");
         verify(authService).deleteRefreshToken("subadmin@test.com");
+        verify(authService).revokeAccessToken(3L);
     }
 
     @Test

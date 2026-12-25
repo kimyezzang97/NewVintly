@@ -2,6 +2,8 @@ package com.vintly.domain.vintage.repo;
 
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Repository;
 
 import java.util.List;
@@ -25,6 +27,12 @@ public interface VintageRepository {
 
     // 조회 쿼리 없이 프록시로 참조만 걸기
     Vintage getReferenceById(Long vintageId);
+
+    // 관리자용 매장 검색·필터 페이징 조회 (생성일 포함)
+    Page<VintageInfo.AdminSummary> findAdminVintages(String keyword, String state, String district, Pageable pageable);
+
+    // 시/도 필터 드롭다운용 중복 제거 목록
+    List<String> findDistinctStates();
 
     long count();
 }

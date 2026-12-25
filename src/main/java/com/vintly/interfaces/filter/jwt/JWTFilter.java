@@ -1,5 +1,6 @@
 package com.vintly.interfaces.filter.jwt;
 
+import com.vintly.domain.auth.service.AuthService;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.service.CustomUserDetails;
 import com.vintly.infra.config.jwt.JWTUtil;
@@ -11,6 +12,8 @@ import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.data.redis.core.ValueOperations;
 import org.springframework.http.MediaType;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -33,9 +36,15 @@ public class JWTFilter extends OncePerRequestFilter {
     );
 
     private final JWTUtil jwtUtil;
+    private final StringRedisTemplate redisTemplate;
 
     public JWTFilter(JWTUtil jwtUtil) {
+        this(jwtUtil, null);
+    }
+
+    public JWTFilter(JWTUtil jwtUtil, StringRedisTemplate redisTemplate) {
         this.jwtUtil = jwtUtil;
+        this.redisTemplate = redisTemplate;
     }
 
     /**
@@ -91,6 +100,13 @@ public class JWTFilter extends OncePerRequestFilter {
             return;
         }
 
+        // 추방·권한 강등 등으로 무효화 시각 이전에 발급된 잔여 access 토큰은 즉시 차단한다.
+        if (isTokenRevoked(memberId, claims)) {
+            log.warn("revoked access token - memberId: {}, URI: {}, IP: {}", memberId, request.getRequestURI(), request.getRemoteAddr());
+            sendUnauthorized(response, "access token revoked");
+            return;
+        }
+
         Member member = new Member(memberId, username, null, null,
                 null, role, null, null, null);
 
@@ -116,6 +132,28 @@ public class JWTFilter extends OncePerRequestFilter {
 
         long minutesAgo = Duration.between(expiration.toInstant(), Instant.now()).toMinutes();
         return String.format("email: %s, exp: %s (%d분 경과)", email, expiration.toInstant(), minutesAgo);
+    }
+
+    private boolean isTokenRevoked(Long memberId, Claims claims) {
+        if (redisTemplate == null) {
+            return false;
+        }
+        try {
+            ValueOperations<String, String> ops = redisTemplate.opsForValue();
+            if (ops == null) {
+                return false;
+            }
+            String revokedAtStr = ops.get(AuthService.REVOKED_MEMBER_KEY_PREFIX + memberId);
+            if (revokedAtStr == null || revokedAtStr.isBlank()) {
+                return false;
+            }
+            long revokedAtMs = Long.parseLong(revokedAtStr);
+            Date issuedAt = claims.getIssuedAt();
+            return issuedAt == null || issuedAt.getTime() <= revokedAtMs;
+        } catch (Exception e) {
+            log.warn("Redis access token revocation check failed - memberId: {}, reason: {}", memberId, e.getMessage());
+            return false;
+        }
     }
 
     private void sendUnauthorized(HttpServletResponse response, String message) throws IOException {

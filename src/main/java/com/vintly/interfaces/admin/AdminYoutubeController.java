@@ -28,7 +28,7 @@ public class AdminYoutubeController {
 
     private static final int PAGE_SIZE = 12;
     private static final Pattern YOUTUBE_ID_PATTERN = Pattern.compile(
-            "(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|embed/)|youtu\\.be/)([A-Za-z0-9_-]{11})"
+            "(?:youtube\\.com/(?:watch\\?(?:.*&)?v=|shorts/|embed/|live/)|youtu\\.be/)([A-Za-z0-9_-]{11})"
     );
 
     private final YoutubeLinkService youtubeLinkService;

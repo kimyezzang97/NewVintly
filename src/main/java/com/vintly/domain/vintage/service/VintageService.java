@@ -12,6 +12,8 @@ import com.vintly.interfaces.vintage.VintageResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.Cacheable;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
@@ -95,5 +97,25 @@ public class VintageService {
                         v.thumbnailPath()
                 )).toList();
 
+    }
+
+    @Transactional(readOnly = true)
+    public Page<VintageInfo.AdminSummary> findAdminVintages(
+            String keyword,
+            String state,
+            String district,
+            Pageable pageable
+    ) {
+        return vintageRepository.findAdminVintages(keyword, state, district, pageable);
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> findDistinctStates() {
+        return vintageRepository.findDistinctStates();
+    }
+
+    @Transactional(readOnly = true)
+    public long countAll() {
+        return vintageRepository.count();
     }
 }

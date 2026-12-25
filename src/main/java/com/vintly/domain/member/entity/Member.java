@@ -78,13 +78,19 @@ public class Member extends BaseEntity {
         this.useStatus = Use.X;
     }
 
-    /** 추방 해제 (Use.X → Use.Y) */
-    public void unbanMember() {
+    /**
+     * 추방 해제.
+     *
+     * <p>이메일 인증을 완료하지 않은 계정(emailCode 존재)은 인증대기(K)로 원복해
+     * 추방→복구 경로로 이메일 인증을 우회하는 것을 방지하고, 인증 완료 계정은 정상(Y)으로 복구한다.
+     */
+    public Use unbanMember() {
         if (this.useStatus != Use.X) {
             throw new IllegalStateException("추방(X) 상태인 회원만 추방 해제할 수 있습니다.");
         }
-        this.useStatus = Use.Y;
+        this.useStatus = (this.emailCode != null && !this.emailCode.isBlank()) ? Use.K : Use.Y;
         this.deletedAt = null;
+        return this.useStatus;
     }
 
     /** 권한 변경 (ROLE_USER ↔ ROLE_ADMIN) */

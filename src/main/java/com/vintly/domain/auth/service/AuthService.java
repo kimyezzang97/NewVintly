@@ -21,6 +21,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
@@ -29,8 +30,11 @@ import java.util.Optional;
 @Slf4j
 public class AuthService {
 
+    public static final String REVOKED_MEMBER_KEY_PREFIX = "revoked:member:";
+
     private static final long ACCESS_TTL_MS = 1_800_000L;    // 30분
     private static final long REFRESH_TTL_MS = 259_200_000L; // 3일
+    private static final Duration ACCESS_REVOCATION_TTL = Duration.ofMinutes(35); // Access TTL(30분) + 여유 5분
 
     // 동시 reissue 요청 시 기존 토큰과 정확히 일치하는 단 1건만 새 토큰으로 원자 교체한다 (CAS).
     private static final DefaultRedisScript<Long> ROTATE_REFRESH_SCRIPT = new DefaultRedisScript<>(
@@ -176,8 +180,24 @@ public class AuthService {
         return new ResponseEntity<>(HttpStatus.OK);
     }
 
-    // refresh 토큰 폐기 (탈퇴·비밀번호 변경 시 잔여 토큰으로 재발급되는 것을 막음)
+    // refresh 토큰 폐기 (탈퇴·비밀번호 변경·추방 시 잔여 토큰으로 재발급되는 것을 막음)
     public void deleteRefreshToken(String email) {
         redisTemplate.delete("refresh:" + email);
+    }
+
+    // access 토큰 즉시 무효화 기준 시각 기록 (추방·권한 강등 시 만료 전 잔여 access 토큰 차단)
+    public void revokeAccessToken(Long memberId) {
+        if (memberId == null) return;
+        redisTemplate.opsForValue().set(
+                REVOKED_MEMBER_KEY_PREFIX + memberId,
+                String.valueOf(System.currentTimeMillis()),
+                ACCESS_REVOCATION_TTL
+        );
+    }
+
+    // 추방 해제 시 무효화 키 제거
+    public void clearAccessTokenRevocation(Long memberId) {
+        if (memberId == null) return;
+        redisTemplate.delete(REVOKED_MEMBER_KEY_PREFIX + memberId);
     }
 }

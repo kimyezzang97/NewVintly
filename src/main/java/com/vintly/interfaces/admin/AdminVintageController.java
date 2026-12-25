@@ -7,14 +7,14 @@ import com.vintly.domain.vintage.service.VintageService;
 import com.vintly.domain.vintagecomment.service.VintageCommentService;
 import com.vintly.domain.vintageimg.service.VintageImgService;
 import com.vintly.domain.vintagelike.service.VintageLikeService;
-import com.vintly.interfaces.vintage.VintageResponse;
 import com.vintly.interfaces.vintagecomment.VintageCommentException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
-import org.springframework.util.StringUtils;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -28,7 +28,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 
 @Controller
@@ -36,6 +35,7 @@ import java.util.Map;
 public class AdminVintageController {
 
     private static final int MAX_IMAGE_COUNT = 10;
+    private static final int PAGE_SIZE = 15;
 
     private final VintageService vintageService;
     private final VintageImgService vintageImgService;
@@ -65,38 +65,19 @@ public class AdminVintageController {
             @RequestParam(required = false) String keyword,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String district,
+            @RequestParam(defaultValue = "0") int page,
             Model model
     ) {
-        List<VintageResponse.VintageList> allVintages = vintageService.getVintageList();
-
-        List<String> states = allVintages.stream()
-                .map(VintageResponse.VintageList::state)
-                .filter(StringUtils::hasText)
-                .distinct()
-                .sorted()
-                .toList();
-
-        String normalizedKeyword = StringUtils.hasText(keyword)
-                ? keyword.trim().toLowerCase(Locale.ROOT)
-                : null;
-        String normalizedState = StringUtils.hasText(state) ? state.trim() : null;
-        String normalizedDistrict = StringUtils.hasText(district)
-                ? district.trim().toLowerCase(Locale.ROOT)
-                : null;
-
-        List<VintageResponse.VintageList> filtered = allVintages.stream()
-                .filter(v -> normalizedState == null || normalizedState.equals(v.state()))
-                .filter(v -> normalizedDistrict == null
-                        || (v.district() != null && v.district().toLowerCase(Locale.ROOT).contains(normalizedDistrict)))
-                .filter(v -> normalizedKeyword == null || matchesKeyword(v, normalizedKeyword))
-                .sorted(Comparator.comparing(VintageResponse.VintageList::vintageId,
-                        Comparator.nullsLast(Comparator.reverseOrder())))
-                .toList();
+        int safePage = Math.max(0, page);
+        Page<VintageInfo.AdminSummary> vintages = vintageService.findAdminVintages(
+                keyword, state, district, PageRequest.of(safePage, PAGE_SIZE));
+        List<String> states = vintageService.findDistinctStates();
+        long totalCount = vintageService.countAll();
 
         model.addAttribute("activeMenu", "vintages");
         model.addAttribute("pageTitle", "빈티지 매장 관리");
-        model.addAttribute("vintages", filtered);
-        model.addAttribute("totalCount", allVintages.size());
+        model.addAttribute("vintages", vintages);
+        model.addAttribute("totalCount", totalCount);
         model.addAttribute("states", states);
         model.addAttribute("keyword", keyword != null ? keyword : "");
         model.addAttribute("selectedState", state != null ? state : "");
@@ -268,17 +249,6 @@ public class AdminVintageController {
         model.addAttribute("existingImages", existingImages);
         model.addAttribute("thumbnailId", thumbnailId);
         model.addAttribute("kakaoMapJsKey", kakaoMapJsKey);
-    }
-
-    private boolean matchesKeyword(VintageResponse.VintageList v, String keyword) {
-        return contains(v.name(), keyword)
-                || contains(v.state(), keyword)
-                || contains(v.district(), keyword)
-                || contains(v.detailAddr(), keyword);
-    }
-
-    private boolean contains(String value, String keyword) {
-        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
 
     private List<CommentThread> buildCommentThreads(List<VintageInfo.Comment> comments) {

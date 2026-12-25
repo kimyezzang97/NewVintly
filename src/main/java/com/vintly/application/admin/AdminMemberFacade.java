@@ -54,17 +54,20 @@ public class AdminMemberFacade {
 
         target.vanMember(LocalDateTime.now());
         authService.deleteRefreshToken(target.getEmail());
+        authService.revokeAccessToken(target.getMemberId());
     }
 
     /**
-     * 회원 추방 해제 (Use.X → Use.Y, deletedAt 초기화).
+     * 회원 추방 해제 (인증 완료 계정은 Use.Y, 미인증 계정은 Use.K로 원복 + 무효화 키 제거).
      */
     @Transactional(rollbackFor = Exception.class)
-    public void unbanMember(Long targetMemberId) {
+    public Use unbanMember(Long targetMemberId) {
         Member target = memberRepository.findById(targetMemberId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 회원을 찾을 수 없습니다."));
 
-        target.unbanMember();
+        Use restoredStatus = target.unbanMember();
+        authService.clearAccessTokenRevocation(target.getMemberId());
+        return restoredStatus;
     }
 
     /**
@@ -87,6 +90,7 @@ public class AdminMemberFacade {
         target.changeRole(newRole);
         if (demoted) {
             authService.deleteRefreshToken(target.getEmail());
+            authService.revokeAccessToken(target.getMemberId());
         }
     }
 

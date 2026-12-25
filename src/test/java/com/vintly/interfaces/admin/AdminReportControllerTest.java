@@ -28,6 +28,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
@@ -101,7 +102,27 @@ class AdminReportControllerTest {
                 .andExpect(content().string(containsString("문제 제목")))
                 .andExpect(content().string(containsString("/admin/boards/55")))
                 .andExpect(content().string(containsString("승인 + 대상 삭제")))
+                .andExpect(content().string(containsString("resolveReportModal")))
                 .andExpect(content().string(containsString("기각")));
+    }
+
+    @Test
+    @DisplayName("이미 처리 완료된 신고에서 원문이 삭제된 경우 '신고 상태만 승인/기각' 안내 문구를 노출하지 않는다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void detail_resolvedWithDeletedTarget_hidesPendingOnlyNotice() throws Exception {
+        ReportInfo.AdminSummary summary = new ReportInfo.AdminSummary(
+                11L, 2L, "신고자", "r@test.com", ReportTargetType.BOARD, 55L,
+                ReportReason.ABUSE, "욕설", ReportStatus.ACCEPTED,
+                LocalDateTime.of(2026, 12, 25, 12, 0), LocalDateTime.of(2026, 12, 25, 12, 5));
+        AdminReportFacade.TargetPreview deleted = AdminReportFacade.TargetPreview.deleted(ReportTargetType.BOARD);
+
+        given(adminReportFacade.getReportDetail(11L))
+                .willReturn(new AdminReportFacade.AdminReportDetail(summary, deleted));
+
+        mockMvc.perform(get("/admin/reports/11"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("이미 삭제된 콘텐츠입니다.")))
+                .andExpect(content().string(not(containsString("신고 상태만 승인/기각 처리할 수 있습니다."))));
     }
 
     @Test

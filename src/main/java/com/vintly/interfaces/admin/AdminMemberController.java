@@ -59,7 +59,8 @@ public class AdminMemberController {
         String adminEmail = authentication != null ? authentication.getName() : null;
         try {
             adminMemberFacade.banMember(id, adminEmail);
-            redirectAttributes.addFlashAttribute("successMessage", "회원이 추방 처리되었으며 기존 세션이 만료되었습니다.");
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "회원이 추방 처리되었으며 기존 Access/Refresh 토큰이 즉시 무효화되었습니다.");
         } catch (IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }
@@ -72,8 +73,9 @@ public class AdminMemberController {
             RedirectAttributes redirectAttributes
     ) {
         try {
-            adminMemberFacade.unbanMember(id);
-            redirectAttributes.addFlashAttribute("successMessage", "회원 추방이 해제되었습니다.");
+            Use restored = adminMemberFacade.unbanMember(id);
+            redirectAttributes.addFlashAttribute("successMessage",
+                    "회원 추방이 해제되어 " + restored.getMessage() + "(" + restored.name() + ") 상태로 복구되었습니다.");
         } catch (IllegalStateException e) {
             redirectAttributes.addFlashAttribute("errorMessage", e.getMessage());
         }

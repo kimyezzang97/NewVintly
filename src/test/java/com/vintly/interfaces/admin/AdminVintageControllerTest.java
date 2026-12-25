@@ -11,13 +11,14 @@ import com.vintly.domain.vintagelike.service.VintageLikeService;
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.config.security.SecurityConfig;
 import com.vintly.interfaces.vintage.VintageRequest;
-import com.vintly.interfaces.vintage.VintageResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.mock.web.MockMultipartFile;
@@ -70,17 +71,19 @@ class AdminVintageControllerTest {
     @MockitoBean private VintageFacade vintageFacade;
 
     @Test
-    @DisplayName("빈티지 매장 목록 화면은 검색어와 시/도 필터를 적용해 결과를 렌더링한다.")
+    @DisplayName("빈티지 매장 목록 화면은 검색·필터 페이징 결과와 등록일(yyyy-MM-dd), 페이지네이션을 렌더링한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void listPage_filtersByKeywordAndState() throws Exception {
         // Arrange
-        List<VintageResponse.VintageList> allVintages = List.of(
-                new VintageResponse.VintageList(1L, "연남 빈티지", "서울특별시", "마포구", "연남동 1-1",
-                        new BigDecimal("37.566500"), new BigDecimal("126.978000"), "https://vintly.co.kr/images/vintage/1.jpg"),
-                new VintageResponse.VintageList(2L, "해운대 구제", "부산광역시", "해운대구", "우동 2-2",
-                        new BigDecimal("35.163100"), new BigDecimal("129.163500"), "https://vintly.co.kr/images/vintage/2.jpg")
-        );
-        given(vintageService.getVintageList()).willReturn(allVintages);
+        VintageInfo.AdminSummary item = new VintageInfo.AdminSummary(
+                1L, "연남 빈티지", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"),
+                "https://vintly.co.kr/images/vintage/1.jpg",
+                LocalDateTime.of(2026, 12, 20, 14, 30));
+        given(vintageService.findAdminVintages(eq("연남"), eq("서울특별시"), eq(null), eq(PageRequest.of(0, 15))))
+                .willReturn(new PageImpl<>(List.of(item), PageRequest.of(0, 15), 20));
+        given(vintageService.findDistinctStates()).willReturn(List.of("부산광역시", "서울특별시"));
+        given(vintageService.countAll()).willReturn(30L);
 
         // Act & Assert
         mockMvc.perform(get("/admin/vintages")
@@ -90,6 +93,8 @@ class AdminVintageControllerTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("연남 빈티지")))
                 .andExpect(content().string(containsString("/admin/vintages/1")))
+                .andExpect(content().string(containsString("2026-12-20")))
+                .andExpect(content().string(containsString("page=1")))
                 .andExpect(content().string(not(containsString("해운대 구제"))));
     }
 
