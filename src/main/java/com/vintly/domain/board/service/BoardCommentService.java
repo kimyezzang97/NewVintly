@@ -138,4 +138,31 @@ public class BoardCommentService {
 
         boardCommentRepository.deleteById(commentId);
     }
+
+    @Transactional(readOnly = true)
+    public java.util.Optional<BoardComment> findById(Long commentId) {
+        return boardCommentRepository.findById(commentId);
+    }
+
+    // 관리자 강제 댓글 삭제 (소유자 검증 없이 삭제, 최상위 댓글이면 대댓글 함께 삭제)
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByAdmin(Long commentId) {
+        deleteByAdmin(null, commentId);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void deleteByAdmin(Long boardId, Long commentId) {
+        BoardComment comment = boardCommentRepository.findById(commentId)
+                .orElseThrow(BoardCommentException.CommentNotFoundException::new);
+
+        if (boardId != null && !comment.getBoard().getBoardId().equals(boardId)) {
+            throw new BoardCommentException.CommentNotFoundException();
+        }
+
+        if (comment.getParentId() == 0L) {
+            boardCommentRepository.deleteAllByParentId(commentId);
+        }
+
+        boardCommentRepository.deleteById(commentId);
+    }
 }

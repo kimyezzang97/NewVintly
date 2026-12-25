@@ -32,6 +32,11 @@ public class VintageCommentService {
         return vintageCommentRepository.findCommentsByVintageId(vintageId, blockedIds);
     }
 
+    @Transactional(readOnly = true)
+    public java.util.Optional<VintageComment> findById(Long commentId) {
+        return vintageCommentRepository.findById(commentId);
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void deleteAllCommentsByVintage(Vintage vintage) {
         vintageCommentRepository.deleteAllCommentsByVintageId(vintage);

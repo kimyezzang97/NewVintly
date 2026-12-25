@@ -31,4 +31,19 @@ public class ReportInfo {
             );
         }
     }
+
+    // 관리자 화면용 신고 요약 (탈퇴 신고자의 경우 reporterId/Nickname/Email은 null)
+    public record AdminSummary(
+            Long reportId,
+            Long reporterId,
+            String reporterNickname,
+            String reporterEmail,
+            ReportTargetType targetType,
+            Long targetId,
+            ReportReason reason,
+            String detail,
+            ReportStatus status,
+            LocalDateTime createdAt,
+            LocalDateTime updatedAt
+    ) {}
 }
