@@ -30,6 +30,11 @@ management:
     tags:
       application: vintly
 
+kakao:
+  map:
+    # 미설정 시 다음 우편번호 주소 검색 + 위경도 수동 입력으로 안전 폴백
+    js-key: ${KAKAO_MAP_JS_KEY:}
+
 ---
 # 운영(PRD) 프로파일 — 모든 민감 값은 NAS Docker .env에서 환경변수로 주입 (자격증명 커밋 금지)
 spring:

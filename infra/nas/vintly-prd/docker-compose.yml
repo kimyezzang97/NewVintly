@@ -22,6 +22,7 @@ x-app-common: &app-common
     STORAGE_TYPE: ${STORAGE_TYPE:-local}
     STORAGE_LOCAL_ROOT_DIR: /app/uploads
     STORAGE_LOCAL_DOMAIN: ${STORAGE_LOCAL_DOMAIN:-https://vintly.co.kr}
+    KAKAO_MAP_JS_KEY: ${KAKAO_MAP_JS_KEY:-}
   volumes:
     - ./uploads:/app/uploads
     - ./logs:/app/logs

@@ -1,0 +1,280 @@
+package com.vintly.interfaces.admin;
+
+import com.vintly.application.vintage.VintageFacade;
+import com.vintly.domain.member.repo.MemberRepository;
+import com.vintly.domain.vintage.dto.VintageInfo;
+import com.vintly.domain.vintage.entity.Vintage;
+import com.vintly.domain.vintage.service.VintageService;
+import com.vintly.domain.vintageimg.service.VintageImgService;
+import com.vintly.infra.config.jwt.JWTUtil;
+import com.vintly.infra.config.security.SecurityConfig;
+import com.vintly.interfaces.vintage.VintageRequest;
+import com.vintly.interfaces.vintage.VintageResponse;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.jpa.mapping.JpaMetamodelMappingContext;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.test.context.support.WithMockUser;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@WebMvcTest(controllers = AdminVintageController.class)
+@Import({SecurityConfig.class, JWTUtil.class, AdminControllerAdvice.class})
+@ActiveProfiles("test")
+@TestPropertySource(properties = {
+        "secret=test-secret-key-for-admin-vintage-tests-must-be-32-bytes",
+        "cors.allowed-origins=https://vintly.co.kr",
+        "kakao.map.js-key=test-kakao-key"
+})
+class AdminVintageControllerTest {
+
+    @Autowired private MockMvc mockMvc;
+
+    @MockitoBean private JpaMetamodelMappingContext jpaMetamodelMappingContext;
+    @MockitoBean private MemberRepository memberRepository;
+    @MockitoBean private StringRedisTemplate stringRedisTemplate;
+    @MockitoBean private VintageService vintageService;
+    @MockitoBean private VintageImgService vintageImgService;
+    @MockitoBean private VintageFacade vintageFacade;
+
+    @Test
+    @DisplayName("빈티지 매장 목록 화면은 검색어와 시/도 필터를 적용해 결과를 렌더링한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void listPage_filtersByKeywordAndState() throws Exception {
+        // Arrange
+        List<VintageResponse.VintageList> allVintages = List.of(
+                new VintageResponse.VintageList(1L, "연남 빈티지", "서울특별시", "마포구", "연남동 1-1",
+                        new BigDecimal("37.566500"), new BigDecimal("126.978000"), "https://vintly.co.kr/images/vintage/1.jpg"),
+                new VintageResponse.VintageList(2L, "해운대 구제", "부산광역시", "해운대구", "우동 2-2",
+                        new BigDecimal("35.163100"), new BigDecimal("129.163500"), "https://vintly.co.kr/images/vintage/2.jpg")
+        );
+        given(vintageService.getVintageList()).willReturn(allVintages);
+
+        // Act & Assert
+        mockMvc.perform(get("/admin/vintages")
+                        .param("state", "서울특별시")
+                        .param("keyword", "연남"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("연남 빈티지")))
+                .andExpect(content().string(not(containsString("해운대 구제"))));
+    }
+
+    @Test
+    @DisplayName("새 매장 등록 화면은 주소 검색 버튼과 카카오맵 키 설정을 포함해 렌더링된다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createForm_rendersAddressSearchAndCsrf() throws Exception {
+        mockMvc.perform(get("/admin/vintages/new"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("주소 검색")))
+                .andExpect(content().string(containsString("test-kakao-key")))
+                .andExpect(content().string(containsString("name=\"_csrf\"")));
+    }
+
+    @Test
+    @DisplayName("유효한 매장 정보와 이미지로 등록 POST 시 VintageFacade를 호출하고 목록으로 리다이렉트한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createVintage_callsFacadeAndRedirects() throws Exception {
+        // Arrange
+        MockMultipartFile image = new MockMultipartFile("images", "shop.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        // Act & Assert
+        mockMvc.perform(multipart("/admin/vintages")
+                        .file(image)
+                        .param("name", "성수 빈티지")
+                        .param("state", "서울특별시")
+                        .param("district", "성동구")
+                        .param("detailAddr", "연무장길 10")
+                        .param("lat", "37.544500")
+                        .param("lon", "127.056000")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/vintages"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        ArgumentCaptor<VintageRequest.CreateVintage> captor = ArgumentCaptor.forClass(VintageRequest.CreateVintage.class);
+        verify(vintageFacade).createVintage(captor.capture());
+        assertThat(captor.getValue().name()).isEqualTo("성수 빈티지");
+        assertThat(captor.getValue().images()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("매장 등록 시 이미지가 없으면 파사드를 호출하지 않고 폼 화면에 오류 메시지를 표시한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createVintage_withoutImage_returnsFormWithError() throws Exception {
+        mockMvc.perform(multipart("/admin/vintages")
+                        .param("name", "이미지 없는 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "성동구")
+                        .param("detailAddr", "연무장길 10")
+                        .param("lat", "37.544500")
+                        .param("lon", "127.056000")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("이미지는 1장 이상")));
+
+        verify(vintageFacade, never()).createVintage(any());
+    }
+
+    @Test
+    @DisplayName("매장 등록 시 위도가 범위를 벗어나면 검증 오류와 함께 폼 화면을 다시 렌더링한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createVintage_withInvalidLat_returnsFormWithValidationError() throws Exception {
+        MockMultipartFile image = new MockMultipartFile("images", "shop.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        mockMvc.perform(multipart("/admin/vintages")
+                        .file(image)
+                        .param("name", "오류 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "성동구")
+                        .param("detailAddr", "연무장길 10")
+                        .param("lat", "999.0")
+                        .param("lon", "127.056000")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("위도는 90 이하이어야 합니다.")));
+
+        verify(vintageFacade, never()).createVintage(any());
+    }
+
+    @Test
+    @DisplayName("매장 수정 폼은 기존 매장 정보와 기존 이미지 목록(대표 뱃지 포함)을 렌더링한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void editForm_loadsExistingVintageAndImages() throws Exception {
+        // Arrange
+        Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+        ReflectionTestUtils.setField(vintage, "vintageId", 10L);
+        given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
+                new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg"),
+                new VintageInfo.Image(102L, "https://vintly.co.kr/images/vintage/2.jpg")
+        ));
+
+        // Act & Assert
+        mockMvc.perform(get("/admin/vintages/10/edit"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("기존 매장")))
+                .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage/1.jpg")))
+                .andExpect(content().string(containsString("대표")));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 매장 수정 폼 요청 시 HTML 404 오류 페이지가 렌더링된다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void editForm_notFound_rendersHtml404() throws Exception {
+        given(vintageService.findBasicInfoById(999L)).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/vintages/999/edit"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("해당 빈티지 매장을 찾을 수 없습니다.")));
+    }
+
+    @Test
+    @DisplayName("매장 수정 POST 시 유지 이미지 ID와 신규 이미지를 VintageFacade.updateVintage에 전달하고 목록으로 리다이렉트한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void updateVintage_callsFacadeAndRedirects() throws Exception {
+        // Arrange
+        MockMultipartFile newImg = new MockMultipartFile("images", "new.jpg", "image/jpeg", new byte[]{1, 2, 3});
+
+        // Act & Assert
+        mockMvc.perform(multipart("/admin/vintages/10")
+                        .file(newImg)
+                        .param("name", "수정된 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "마포구")
+                        .param("detailAddr", "연남동 9-9")
+                        .param("lat", "37.566500")
+                        .param("lon", "126.978000")
+                        .param("remainImgIdList", "102")
+                        .with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/vintages"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        ArgumentCaptor<VintageRequest.UpdateVintage> captor = ArgumentCaptor.forClass(VintageRequest.UpdateVintage.class);
+        verify(vintageFacade).updateVintage(eq(10L), captor.capture());
+        assertThat(captor.getValue().name()).isEqualTo("수정된 매장");
+        assertThat(captor.getValue().remainImgIdList()).containsExactly(102L);
+        assertThat(captor.getValue().imgList()).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("매장 수정 중 이미지 개수 초과 등 IllegalArgumentException이 발생하면 오류 메시지와 함께 수정 폼을 유지한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void updateVintage_illegalArgument_returnsFormWithError() throws Exception {
+        // Arrange
+        Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+        ReflectionTestUtils.setField(vintage, "vintageId", 10L);
+        willThrow(new IllegalArgumentException("이미지는 최대 10장까지 업로드 가능합니다."))
+                .given(vintageFacade).updateVintage(eq(10L), any());
+        given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
+                new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg")
+        ));
+
+        // Act & Assert
+        mockMvc.perform(multipart("/admin/vintages/10")
+                        .param("name", "수정된 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "마포구")
+                        .param("detailAddr", "연남동 9-9")
+                        .param("lat", "37.566500")
+                        .param("lon", "126.978000")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("이미지는 최대 10장까지 업로드 가능합니다.")));
+    }
+
+    @Test
+    @DisplayName("매장 삭제 POST는 CSRF 토큰과 함께 VintageFacade.deleteVintage를 호출하고 목록으로 리다이렉트한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void deleteVintage_callsFacadeAndRedirects() throws Exception {
+        mockMvc.perform(post("/admin/vintages/10/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/vintages"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(vintageFacade).deleteVintage(10L);
+    }
+
+    @Test
+    @DisplayName("CSRF 토큰 없이 매장 삭제 POST 요청 시 403으로 차단된다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void deleteVintage_withoutCsrf_returns403() throws Exception {
+        mockMvc.perform(post("/admin/vintages/10/delete"))
+                .andExpect(status().isForbidden());
+
+        verify(vintageFacade, never()).deleteVintage(any());
+    }
+}

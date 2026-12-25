@@ -1,0 +1,213 @@
+package com.vintly.interfaces.admin;
+
+import com.vintly.application.vintage.VintageFacade;
+import com.vintly.domain.vintage.dto.VintageInfo;
+import com.vintly.domain.vintage.entity.Vintage;
+import com.vintly.domain.vintage.service.VintageService;
+import com.vintly.domain.vintageimg.service.VintageImgService;
+import com.vintly.interfaces.vintage.VintageResponse;
+import jakarta.persistence.EntityNotFoundException;
+import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
+import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.util.Comparator;
+import java.util.List;
+import java.util.Locale;
+
+@Controller
+@RequestMapping("/admin/vintages")
+public class AdminVintageController {
+
+    private static final int MAX_IMAGE_COUNT = 10;
+
+    private final VintageService vintageService;
+    private final VintageImgService vintageImgService;
+    private final VintageFacade vintageFacade;
+    private final String kakaoMapJsKey;
+
+    public AdminVintageController(
+            VintageService vintageService,
+            VintageImgService vintageImgService,
+            VintageFacade vintageFacade,
+            @Value("${kakao.map.js-key:}") String kakaoMapJsKey
+    ) {
+        this.vintageService = vintageService;
+        this.vintageImgService = vintageImgService;
+        this.vintageFacade = vintageFacade;
+        this.kakaoMapJsKey = kakaoMapJsKey != null ? kakaoMapJsKey.trim() : "";
+    }
+
+    @GetMapping
+    public String list(
+            @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String state,
+            @RequestParam(required = false) String district,
+            Model model
+    ) {
+        List<VintageResponse.VintageList> allVintages = vintageService.getVintageList();
+
+        List<String> states = allVintages.stream()
+                .map(VintageResponse.VintageList::state)
+                .filter(StringUtils::hasText)
+                .distinct()
+                .sorted()
+                .toList();
+
+        String normalizedKeyword = StringUtils.hasText(keyword)
+                ? keyword.trim().toLowerCase(Locale.ROOT)
+                : null;
+        String normalizedState = StringUtils.hasText(state) ? state.trim() : null;
+        String normalizedDistrict = StringUtils.hasText(district)
+                ? district.trim().toLowerCase(Locale.ROOT)
+                : null;
+
+        List<VintageResponse.VintageList> filtered = allVintages.stream()
+                .filter(v -> normalizedState == null || normalizedState.equals(v.state()))
+                .filter(v -> normalizedDistrict == null
+                        || (v.district() != null && v.district().toLowerCase(Locale.ROOT).contains(normalizedDistrict)))
+                .filter(v -> normalizedKeyword == null || matchesKeyword(v, normalizedKeyword))
+                .sorted(Comparator.comparing(VintageResponse.VintageList::vintageId,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .toList();
+
+        model.addAttribute("activeMenu", "vintages");
+        model.addAttribute("pageTitle", "빈티지 매장 관리");
+        model.addAttribute("vintages", filtered);
+        model.addAttribute("totalCount", allVintages.size());
+        model.addAttribute("states", states);
+        model.addAttribute("keyword", keyword != null ? keyword : "");
+        model.addAttribute("selectedState", state != null ? state : "");
+        model.addAttribute("district", district != null ? district : "");
+        return "admin/vintages/list";
+    }
+
+    @GetMapping("/new")
+    public String createForm(Model model) {
+        populateFormModel(model, new AdminVintageForm(), false, null, List.of(), null);
+        return "admin/vintages/form";
+    }
+
+    @PostMapping
+    public String create(
+            @Valid @ModelAttribute("form") AdminVintageForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+        int imageCount = form.nonEmptyImages().size();
+        if (imageCount == 0) {
+            bindingResult.rejectValue("images", "NotEmpty", "이미지는 1장 이상 업로드해야 합니다.");
+        } else if (imageCount > MAX_IMAGE_COUNT) {
+            bindingResult.rejectValue("images", "Size", "이미지는 최대 " + MAX_IMAGE_COUNT + "장까지 업로드 가능합니다.");
+        }
+
+        if (bindingResult.hasErrors()) {
+            populateFormModel(model, form, false, null, List.of(), null);
+            return "admin/vintages/form";
+        }
+
+        try {
+            vintageFacade.createVintage(form.toCreateRequest());
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("formError", e.getMessage());
+            populateFormModel(model, form, false, null, List.of(), null);
+            return "admin/vintages/form";
+        }
+
+        redirectAttributes.addFlashAttribute("successMessage", "빈티지 매장이 등록되었습니다.");
+        return "redirect:/admin/vintages";
+    }
+
+    @GetMapping("/{id}/edit")
+    public String editForm(@PathVariable Long id, Model model) {
+        Vintage vintage = vintageService.findBasicInfoById(id)
+                .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
+        List<VintageInfo.Image> existingImages = vintageImgService.findImgListByVintageId(id);
+        List<Long> existingIds = existingImages.stream()
+                .map(VintageInfo.Image::vintageImgId)
+                .toList();
+
+        AdminVintageForm form = AdminVintageForm.from(vintage, existingIds);
+        populateFormModel(model, form, true, id, existingImages, vintage.getVintageImageId());
+        return "admin/vintages/form";
+    }
+
+    @PostMapping("/{id}")
+    public String update(
+            @PathVariable Long id,
+            @Valid @ModelAttribute("form") AdminVintageForm form,
+            BindingResult bindingResult,
+            Model model,
+            RedirectAttributes redirectAttributes
+    ) {
+        if (bindingResult.hasErrors()) {
+            populateExistingEditModel(id, form, model);
+            return "admin/vintages/form";
+        }
+
+        try {
+            vintageFacade.updateVintage(id, form.toUpdateRequest());
+        } catch (IllegalArgumentException e) {
+            model.addAttribute("formError", e.getMessage());
+            populateExistingEditModel(id, form, model);
+            return "admin/vintages/form";
+        }
+
+        redirectAttributes.addFlashAttribute("successMessage", "빈티지 매장 정보가 수정되었습니다.");
+        return "redirect:/admin/vintages";
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
+        vintageFacade.deleteVintage(id);
+        redirectAttributes.addFlashAttribute("successMessage", "빈티지 매장이 삭제되었습니다.");
+        return "redirect:/admin/vintages";
+    }
+
+    private void populateExistingEditModel(Long id, AdminVintageForm form, Model model) {
+        Vintage vintage = vintageService.findBasicInfoById(id)
+                .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
+        List<VintageInfo.Image> existingImages = vintageImgService.findImgListByVintageId(id);
+        populateFormModel(model, form, true, id, existingImages, vintage.getVintageImageId());
+    }
+
+    private void populateFormModel(
+            Model model,
+            AdminVintageForm form,
+            boolean isEdit,
+            Long vintageId,
+            List<VintageInfo.Image> existingImages,
+            Long thumbnailId
+    ) {
+        model.addAttribute("activeMenu", "vintages");
+        model.addAttribute("pageTitle", isEdit ? "빈티지 매장 수정" : "새 빈티지 매장 등록");
+        model.addAttribute("form", form);
+        model.addAttribute("isEdit", isEdit);
+        model.addAttribute("vintageId", vintageId);
+        model.addAttribute("existingImages", existingImages);
+        model.addAttribute("thumbnailId", thumbnailId);
+        model.addAttribute("kakaoMapJsKey", kakaoMapJsKey);
+    }
+
+    private boolean matchesKeyword(VintageResponse.VintageList v, String keyword) {
+        return contains(v.name(), keyword)
+                || contains(v.state(), keyword)
+                || contains(v.district(), keyword)
+                || contains(v.detailAddr(), keyword);
+    }
+
+    private boolean contains(String value, String keyword) {
+        return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
+    }
+}
