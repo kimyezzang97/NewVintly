@@ -95,6 +95,8 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("주소 검색")))
+                .andExpect(content().string(containsString("t1.kakaocdn.net")))
+                .andExpect(content().string(not(containsString("t1.daumcdn.net"))))
                 .andExpect(content().string(containsString("test-kakao-key")))
                 .andExpect(content().string(containsString("name=\"_csrf\"")));
     }

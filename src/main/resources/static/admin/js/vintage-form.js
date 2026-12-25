@@ -18,14 +18,16 @@
     const submitBtn = document.getElementById('btnSubmitVintage');
     const remainCheckboxes = Array.from(document.querySelectorAll('.remain-img-checkbox'));
 
-    // 1. 다음 우편번호 검색 + 카카오맵 좌표 자동 변환
+    // 1. 카카오(구 다음) 우편번호 검색 + 카카오맵 좌표 자동 변환
     if (btnSearchAddress) {
         btnSearchAddress.addEventListener('click', function () {
-            if (typeof daum === 'undefined' || !daum.Postcode) {
-                alert('다음 우편번호 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요.');
+            const PostcodeCtor = (window.kakao && window.kakao.Postcode)
+                || (window.daum && window.daum.Postcode);
+            if (!PostcodeCtor) {
+                alert('우편번호 검색 스크립트를 불러오지 못했습니다. 네트워크를 확인해 주세요.');
                 return;
             }
-            new daum.Postcode({
+            new PostcodeCtor({
                 oncomplete: function (data) {
                     const fullAddr = data.roadAddress || data.jibunAddress || '';
                     const sido = data.sido || '';

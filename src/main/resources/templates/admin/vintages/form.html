@@ -156,8 +156,8 @@
             </div>
         </form>
 
-        <!-- 다음 우편번호 SDK (API 키 불필요) -->
-        <script src="//t1.daumcdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
+        <!-- 카카오(구 다음) 우편번호 SDK (API 키 불필요, t1.kakaocdn.net 사용) -->
+        <script src="//t1.kakaocdn.net/mapjsapi/bundle/postcode/prod/postcode.v2.js"></script>
         <!-- 카카오맵 Geocoder SDK (KAKAO_MAP_JS_KEY가 설정된 경우에만 로드) -->
         <script th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}"
                 th:src="'//dapi.kakao.com/v2/maps/sdk.js?appkey=' + ${kakaoMapJsKey} + '&libraries=services&autoload=false'"></script>
