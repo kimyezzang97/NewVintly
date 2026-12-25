@@ -77,15 +77,21 @@
                     <tbody>
                     <tr th:each="v : ${vintages}">
                         <td>
-                            <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
-                                 alt="대표 이미지" class="vintage-thumb rounded-2">
-                            <div th:if="${v.thumbnailPath == null}"
-                                 class="vintage-thumb rounded-2 bg-light d-flex align-items-center justify-content-center text-muted small">
-                                <i class="bi bi-image"></i>
-                            </div>
+                            <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}" class="d-inline-block">
+                                <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
+                                     alt="대표 이미지" class="vintage-thumb rounded-2">
+                                <div th:if="${v.thumbnailPath == null}"
+                                     class="vintage-thumb rounded-2 bg-light d-flex align-items-center justify-content-center text-muted small">
+                                    <i class="bi bi-image"></i>
+                                </div>
+                            </a>
                         </td>
                         <td class="text-muted small" th:text="${v.vintageId}">1</td>
-                        <td class="fw-semibold" th:text="${v.name}">매장명</td>
+                        <td class="fw-semibold">
+                            <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}"
+                               class="text-decoration-none text-dark vintage-name-link"
+                               th:text="${v.name}">매장명</a>
+                        </td>
                         <td class="small">
                             <span class="badge text-bg-light border me-1" th:text="${v.state}">서울</span>
                             <span class="badge text-bg-light border me-1" th:text="${v.district}">마포구</span>
@@ -114,15 +120,19 @@
             <div th:each="v : ${vintages}" class="card border-0 shadow-sm rounded-3">
                 <div class="card-body p-3">
                     <div class="d-flex gap-3 align-items-start mb-2">
-                        <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
-                             alt="대표 이미지" class="vintage-thumb-lg rounded-2 flex-shrink-0">
-                        <div th:if="${v.thumbnailPath == null}"
-                             class="vintage-thumb-lg rounded-2 bg-light d-flex align-items-center justify-content-center text-muted flex-shrink-0">
-                            <i class="bi bi-image fs-4"></i>
-                        </div>
+                        <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}" class="flex-shrink-0">
+                            <img th:if="${v.thumbnailPath != null}" th:src="${v.thumbnailPath}"
+                                 alt="대표 이미지" class="vintage-thumb-lg rounded-2">
+                            <div th:if="${v.thumbnailPath == null}"
+                                 class="vintage-thumb-lg rounded-2 bg-light d-flex align-items-center justify-content-center text-muted">
+                                <i class="bi bi-image fs-4"></i>
+                            </div>
+                        </a>
                         <div class="min-w-0 flex-grow-1">
                             <div class="d-flex justify-content-between align-items-center gap-1">
-                                <span class="fw-bold text-truncate" th:text="${v.name}">매장명</span>
+                                <a th:href="@{/admin/vintages/{id}(id=${v.vintageId})}"
+                                   class="fw-bold text-truncate text-decoration-none text-dark vintage-name-link"
+                                   th:text="${v.name}">매장명</a>
                                 <span class="text-muted small flex-shrink-0" th:text="'#' + ${v.vintageId}">#1</span>
                             </div>
                             <div class="small text-muted mt-1">

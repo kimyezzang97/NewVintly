@@ -5,7 +5,9 @@ import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
 import com.vintly.domain.vintage.service.VintageService;
+import com.vintly.domain.vintagecomment.service.VintageCommentService;
 import com.vintly.domain.vintageimg.service.VintageImgService;
+import com.vintly.domain.vintagelike.service.VintageLikeService;
 import com.vintly.infra.config.jwt.JWTUtil;
 import com.vintly.infra.config.security.SecurityConfig;
 import com.vintly.interfaces.vintage.VintageRequest;
@@ -27,6 +29,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.math.BigDecimal;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -62,6 +65,8 @@ class AdminVintageControllerTest {
     @MockitoBean private StringRedisTemplate stringRedisTemplate;
     @MockitoBean private VintageService vintageService;
     @MockitoBean private VintageImgService vintageImgService;
+    @MockitoBean private VintageLikeService vintageLikeService;
+    @MockitoBean private VintageCommentService vintageCommentService;
     @MockitoBean private VintageFacade vintageFacade;
 
     @Test
@@ -84,7 +89,82 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("연남 빈티지")))
+                .andExpect(content().string(containsString("/admin/vintages/1")))
                 .andExpect(content().string(not(containsString("해운대 구제"))));
+    }
+
+    @Test
+    @DisplayName("빈티지 매장 상세 화면은 매장 정보, 이미지, 좋아요 수, 댓글/대댓글 목록을 렌더링한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void detailPage_rendersVintageInfoImagesLikesAndComments() throws Exception {
+        // Arrange
+        Vintage vintage = Vintage.create("연남 빈티지", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+        ReflectionTestUtils.setField(vintage, "vintageId", 10L);
+        ReflectionTestUtils.setField(vintage, "createdAt", LocalDateTime.of(2026, 12, 20, 14, 30));
+        ReflectionTestUtils.setField(vintage, "updatedAt", LocalDateTime.of(2026, 12, 25, 10, 0));
+
+        given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
+                new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg"),
+                new VintageInfo.Image(102L, "https://vintly.co.kr/images/vintage/2.jpg")
+        ));
+        given(vintageLikeService.countLikesByVintageId(10L)).willReturn(42);
+        given(vintageCommentService.findCommentsByVintageId(10L, List.of())).willReturn(List.of(
+                new VintageInfo.Comment(201L, 0L, 5L, "빈티지러버", "옷 상태 너무 좋아요!",
+                        LocalDateTime.of(2026, 12, 24, 15, 0), false),
+                new VintageInfo.Comment(202L, 201L, null, "del_9", "저도 어제 다녀왔어요",
+                        LocalDateTime.of(2026, 12, 24, 16, 10), true)
+        ));
+
+        // Act & Assert
+        mockMvc.perform(get("/admin/vintages/10"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("연남 빈티지")))
+                .andExpect(content().string(containsString("42")))
+                .andExpect(content().string(containsString("빈티지러버")))
+                .andExpect(content().string(containsString("옷 상태 너무 좋아요!")))
+                .andExpect(content().string(containsString("저도 어제 다녀왔어요")))
+                .andExpect(content().string(containsString("탈퇴회원")))
+                .andExpect(content().string(containsString("수정됨")))
+                .andExpect(content().string(containsString("/admin/vintages/10/edit")))
+                .andExpect(content().string(containsString("/admin/vintages/10/comments/201/delete")))
+                .andExpect(content().string(containsString("vintageDetailMap")));
+    }
+
+    @Test
+    @DisplayName("존재하지 않는 매장 상세 페이지 요청 시 HTML 404 오류 페이지가 렌더링된다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void detailPage_notFound_rendersHtml404() throws Exception {
+        given(vintageService.findBasicInfoById(999L)).willReturn(Optional.empty());
+
+        mockMvc.perform(get("/admin/vintages/999"))
+                .andExpect(status().isNotFound())
+                .andExpect(content().contentTypeCompatibleWith("text/html"))
+                .andExpect(content().string(containsString("해당 빈티지 매장을 찾을 수 없습니다.")));
+    }
+
+    @Test
+    @DisplayName("관리자가 매장 상세에서 댓글을 삭제하면 deleteByAdmin을 호출하고 상세 페이지로 리다이렉트한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void deleteComment_callsAdminDeleteAndRedirectsToDetail() throws Exception {
+        mockMvc.perform(post("/admin/vintages/10/comments/201/delete").with(csrf()))
+                .andExpect(status().is3xxRedirection())
+                .andExpect(redirectedUrl("/admin/vintages/10"))
+                .andExpect(flash().attributeExists("successMessage"));
+
+        verify(vintageCommentService).deleteByAdmin(10L, 201L);
+    }
+
+    @Test
+    @DisplayName("CSRF 토큰 없이 댓글 삭제 요청 시 403으로 차단된다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void deleteComment_withoutCsrf_returns403() throws Exception {
+        mockMvc.perform(post("/admin/vintages/10/comments/201/delete"))
+                .andExpect(status().isForbidden());
+
+        verify(vintageCommentService, never()).deleteByAdmin(any(), any());
     }
 
     @Test
@@ -206,7 +286,7 @@ class AdminVintageControllerTest {
     }
 
     @Test
-    @DisplayName("매장 수정 POST 시 유지 이미지 ID와 신규 이미지를 VintageFacade.updateVintage에 전달하고 목록으로 리다이렉트한다.")
+    @DisplayName("매장 수정 POST 시 유지 이미지 ID와 신규 이미지를 VintageFacade.updateVintage에 전달하고 상세 페이지로 리다이렉트한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void updateVintage_callsFacadeAndRedirects() throws Exception {
         // Arrange
@@ -225,7 +305,7 @@ class AdminVintageControllerTest {
                         .param("thumbnailImgId", "102")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
-                .andExpect(redirectedUrl("/admin/vintages"))
+                .andExpect(redirectedUrl("/admin/vintages/10"))
                 .andExpect(flash().attributeExists("successMessage"));
 
         ArgumentCaptor<VintageRequest.UpdateVintage> captor = ArgumentCaptor.forClass(VintageRequest.UpdateVintage.class);

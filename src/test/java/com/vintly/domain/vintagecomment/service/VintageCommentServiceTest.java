@@ -205,4 +205,63 @@ class VintageCommentServiceTest {
             verify(vintageCommentRepository, never()).deleteAllByParentCommentId(anyLong());
         }
     }
+
+    @Nested
+    @DisplayName("관리자 댓글 강제 삭제")
+    class DeleteByAdmin {
+
+        @Test
+        @DisplayName("관리자가 최상위 댓글을 삭제하면 소유자 검증 없이 대댓글까지 함께 삭제된다")
+        void shouldDeleteRootCommentAndRepliesWithoutOwnerCheck() {
+            // Arrange
+            Long vintageId = 10L;
+            Long commentId = 100L;
+            Vintage vintage = mock(Vintage.class);
+            when(vintage.getVintageId()).thenReturn(vintageId);
+            VintageComment withdrawnRoot = new VintageComment(commentId, vintage, null, 0L, "탈퇴자 댓글", "del_5");
+            when(vintageCommentRepository.findById(commentId)).thenReturn(Optional.of(withdrawnRoot));
+
+            // Act
+            vintageCommentService.deleteByAdmin(vintageId, commentId);
+
+            // Assert
+            verify(vintageCommentRepository).deleteAllByParentCommentId(commentId);
+            verify(vintageCommentRepository).deleteById(commentId);
+        }
+
+        @Test
+        @DisplayName("관리자가 대댓글을 삭제하면 해당 대댓글만 삭제된다")
+        void shouldDeleteOnlyReplyComment() {
+            // Arrange
+            Long vintageId = 10L;
+            Long replyId = 101L;
+            Vintage vintage = mock(Vintage.class);
+            when(vintage.getVintageId()).thenReturn(vintageId);
+            VintageComment reply = createReplyComment(replyId, 100L, createMember(7L), vintage);
+            when(vintageCommentRepository.findById(replyId)).thenReturn(Optional.of(reply));
+
+            // Act
+            vintageCommentService.deleteByAdmin(vintageId, replyId);
+
+            // Assert
+            verify(vintageCommentRepository, never()).deleteAllByParentCommentId(anyLong());
+            verify(vintageCommentRepository).deleteById(replyId);
+        }
+
+        @Test
+        @DisplayName("다른 매장의 댓글 ID를 전달하면 CommentNotFoundException이 발생한다")
+        void shouldThrowWhenVintageMismatch() {
+            // Arrange
+            Long commentId = 100L;
+            Vintage otherVintage = mock(Vintage.class);
+            when(otherVintage.getVintageId()).thenReturn(99L);
+            VintageComment comment = createRootComment(commentId, createMember(7L), otherVintage);
+            when(vintageCommentRepository.findById(commentId)).thenReturn(Optional.of(comment));
+
+            // Act & Assert
+            assertThatThrownBy(() -> vintageCommentService.deleteByAdmin(10L, commentId))
+                    .isInstanceOf(VintageCommentException.CommentNotFoundException.class);
+            verify(vintageCommentRepository, never()).deleteById(anyLong());
+        }
+    }
 }

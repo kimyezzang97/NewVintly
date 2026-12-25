@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head(${vintage.name} + ' 상세')}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section th:attr="data-kakao-key=${kakaoMapJsKey},data-lat=${vintage.lat},data-lon=${vintage.lon},data-name=${vintage.name}">
+
+        <!-- 상단 액션 바 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>목록으로
+            </a>
+            <div class="d-flex gap-2">
+                <a th:href="@{/admin/vintages/{id}/edit(id=${vintage.vintageId})}" class="btn btn-primary btn-sm px-3">
+                    <i class="bi bi-pencil-square me-1"></i>수정
+                </a>
+                <button type="button" class="btn btn-outline-danger btn-sm px-3"
+                        data-bs-toggle="modal" data-bs-target="#deleteVintageModal">
+                    <i class="bi bi-trash me-1"></i>삭제
+                </button>
+            </div>
+        </div>
+
+        <!-- 요약 지표 카드 3종 (좋아요 / 댓글 / 이미지) -->
+        <div class="row g-3 mb-3">
+            <div class="col-4">
+                <div class="stat-card p-3 h-100">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="small text-muted">좋아요</span>
+                        <i class="bi bi-heart-fill text-danger"></i>
+                    </div>
+                    <div class="fs-4 fw-bold mt-1" th:text="${likeCount}">0</div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="stat-card p-3 h-100">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="small text-muted">댓글</span>
+                        <i class="bi bi-chat-dots-fill text-primary"></i>
+                    </div>
+                    <div class="fs-4 fw-bold mt-1">
+                        <span th:text="${totalCommentCount}">0</span>
+                        <span class="fs-6 fw-normal text-muted d-none d-sm-inline"
+                              th:if="${replyCommentCount > 0}"
+                              th:text="'(답글 ' + ${replyCommentCount} + ')'"></span>
+                    </div>
+                </div>
+            </div>
+            <div class="col-4">
+                <div class="stat-card p-3 h-100">
+                    <div class="d-flex align-items-center justify-content-between">
+                        <span class="small text-muted">이미지</span>
+                        <i class="bi bi-images text-success"></i>
+                    </div>
+                    <div class="fs-4 fw-bold mt-1">
+                        <span th:text="${#lists.size(images)}">0</span>
+                        <span class="fs-6 fw-normal text-muted">/ 10</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <!-- 좌측: 매장 기본 정보 + 위치 지도 -->
+            <div class="col-12 col-lg-7">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4">
+                        <div class="d-flex justify-content-between align-items-start gap-2 mb-3">
+                            <div>
+                                <span class="badge text-bg-light border text-muted mb-1"
+                                      th:text="'매장 ID #' + ${vintage.vintageId}">매장 ID #1</span>
+                                <h2 class="h5 fw-bold mb-0" th:text="${vintage.name}">매장명</h2>
+                            </div>
+                            <a th:href="'https://map.kakao.com/link/map/' + ${vintage.name} + ',' + ${vintage.lat} + ',' + ${vintage.lon}"
+                               target="_blank" rel="noopener noreferrer"
+                               class="btn btn-outline-secondary btn-sm flex-shrink-0">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>카카오맵
+                            </a>
+                        </div>
+
+                        <dl class="row small mb-3">
+                            <dt class="col-sm-3 text-muted fw-semibold">지역</dt>
+                            <dd class="col-sm-9 mb-2">
+                                <span class="badge text-bg-light border me-1" th:text="${vintage.state}">서울특별시</span>
+                                <span class="badge text-bg-light border" th:text="${vintage.district}">마포구</span>
+                            </dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">상세 주소</dt>
+                            <dd class="col-sm-9 mb-2" th:text="${vintage.detailAddr}">연남동 1-1</dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">위도 / 경도</dt>
+                            <dd class="col-sm-9 mb-2 font-monospace text-muted">
+                                <span th:text="${vintage.lat}">37.566500</span>,
+                                <span th:text="${vintage.lon}">126.978000</span>
+                            </dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold" th:if="${vintage.createdAt != null}">등록일</dt>
+                            <dd class="col-sm-9 mb-2 text-muted" th:if="${vintage.createdAt != null}"
+                                th:text="${#temporals.format(vintage.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-25 12:00</dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold" th:if="${vintage.updatedAt != null}">최종 수정일</dt>
+                            <dd class="col-sm-9 mb-0 text-muted" th:if="${vintage.updatedAt != null}"
+                                th:text="${#temporals.format(vintage.updatedAt, 'yyyy-MM-dd HH:mm')}">2026-12-25 12:00</dd>
+                        </dl>
+
+                        <div th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}">
+                            <div id="vintageDetailMap" class="vintage-map-preview rounded-2 border"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측: 매장 이미지 갤러리 -->
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4 d-flex flex-column">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h2 class="h6 fw-bold mb-0">매장 이미지</h2>
+                            <a th:if="${primaryImage != null}" id="openOriginalImageLink"
+                               th:href="${primaryImage.imgPath}" target="_blank" rel="noopener noreferrer"
+                               class="small text-decoration-none">
+                                원본 보기 <i class="bi bi-box-arrow-up-right"></i>
+                            </a>
+                        </div>
+
+                        <div th:if="${#lists.isEmpty(images)}"
+                             class="flex-grow-1 d-flex flex-column align-items-center justify-content-center text-muted py-5 bg-light rounded-2">
+                            <i class="bi bi-image fs-1 opacity-50 mb-2"></i>
+                            <span class="small">등록된 이미지가 없습니다.</span>
+                        </div>
+
+                        <div th:if="${!#lists.isEmpty(images)}">
+                            <div class="position-relative rounded-2 overflow-hidden border bg-light mb-2">
+                                <img id="detailMainImage"
+                                     th:src="${primaryImage.imgPath}"
+                                     alt="매장 대표 이미지"
+                                     class="w-100 vintage-detail-main-img">
+                                <span id="detailMainThumbBadge"
+                                      class="badge text-bg-success position-absolute top-0 start-0 m-2"
+                                      th:classappend="${vintage.vintageImageId != primaryImage.vintageImgId} ? ' d-none'">대표</span>
+                            </div>
+
+                            <div class="row g-2" th:if="${#lists.size(images) > 1}">
+                                <div th:each="img : ${images}" class="col-3">
+                                    <button type="button"
+                                            class="btn p-0 w-100 position-relative rounded-2 overflow-hidden border detail-thumb-btn"
+                                            th:classappend="${primaryImage.vintageImgId == img.vintageImgId} ? ' border-success border-2'"
+                                            th:attr="data-img-url=${img.imgPath},data-is-thumb=${vintage.vintageImageId == img.vintageImgId}">
+                                        <img th:src="${img.imgPath}" alt="매장 썸네일" class="w-100 detail-thumb-img">
+                                        <span th:if="${vintage.vintageImageId == img.vintageImgId}"
+                                              class="badge text-bg-success position-absolute top-0 start-0 m-1"
+                                              style="font-size: 0.65rem;">대표</span>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단: 댓글 / 대댓글 목록 & 관리자 삭제 -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white border-bottom px-3 px-lg-4 py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">
+                    <i class="bi bi-chat-left-text me-1 text-primary"></i>
+                    매장 댓글
+                    <span class="badge text-bg-secondary ms-1" th:text="${totalCommentCount}">0</span>
+                </h2>
+                <span class="small text-muted" th:if="${totalCommentCount > 0}"
+                      th:text="'원댓글 ' + ${rootCommentCount} + ' · 대댓글 ' + ${replyCommentCount}"></span>
+            </div>
+
+            <div class="card-body p-3 p-lg-4">
+                <div th:if="${#lists.isEmpty(commentThreads)}" class="text-center text-muted py-4">
+                    <i class="bi bi-chat-square-dots fs-2 d-block mb-2 opacity-50"></i>
+                    <span class="small">아직 등록된 댓글이 없습니다.</span>
+                </div>
+
+                <div th:if="${!#lists.isEmpty(commentThreads)}" class="d-flex flex-column gap-3">
+                    <div th:each="thread : ${commentThreads}" class="border rounded-3 p-3 bg-white">
+                        <!-- 최상위 댓글 -->
+                        <div class="d-flex justify-content-between align-items-start gap-2">
+                            <div class="min-w-0 flex-grow-1">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                    <span class="fw-semibold small" th:text="${thread.root.nickname}">닉네임</span>
+                                    <span th:if="${thread.root.memberId == null}"
+                                          class="badge text-bg-secondary">탈퇴회원</span>
+                                    <span th:if="${thread.root.memberId != null}"
+                                          class="text-muted small"
+                                          th:text="'#' + ${thread.root.memberId}">#1</span>
+                                    <span class="text-muted small"
+                                          th:if="${thread.root.createdAt != null}"
+                                          th:text="${#temporals.format(thread.root.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-25 12:00</span>
+                                    <span th:if="${thread.root.edited}"
+                                          class="badge text-bg-light border text-muted">수정됨</span>
+                                </div>
+                                <p class="mb-0 small comment-content" th:text="${thread.root.content}">댓글 내용</p>
+                            </div>
+                            <button type="button"
+                                    class="btn btn-outline-danger btn-sm flex-shrink-0"
+                                    data-bs-toggle="modal"
+                                    data-bs-target="#deleteCommentModal"
+                                    th:attr="data-action=@{/admin/vintages/{vid}/comments/{cid}/delete(vid=${vintage.vintageId},cid=${thread.root.commentId})},data-is-root=${thread.root.parentCommentId == null or thread.root.parentCommentId == 0},data-reply-count=${#lists.size(thread.replies)},data-author=${thread.root.nickname}">
+                                <i class="bi bi-trash"></i>
+                                <span class="d-none d-sm-inline ms-1">삭제</span>
+                            </button>
+                        </div>
+
+                        <!-- 대댓글 목록 -->
+                        <div th:if="${!#lists.isEmpty(thread.replies)}" class="mt-3 pt-2 border-top d-flex flex-column gap-2">
+                            <div th:each="reply : ${thread.replies}"
+                                 class="comment-reply-item rounded-2 p-2 p-sm-3 d-flex justify-content-between align-items-start gap-2">
+                                <div class="min-w-0 flex-grow-1">
+                                    <div class="d-flex flex-wrap align-items-center gap-2 mb-1">
+                                        <i class="bi bi-arrow-return-right text-muted small"></i>
+                                        <span class="fw-semibold small" th:text="${reply.nickname}">답글 작성자</span>
+                                        <span th:if="${reply.memberId == null}"
+                                              class="badge text-bg-secondary">탈퇴회원</span>
+                                        <span th:if="${reply.memberId != null}"
+                                              class="text-muted small"
+                                              th:text="'#' + ${reply.memberId}">#2</span>
+                                        <span class="text-muted small"
+                                              th:if="${reply.createdAt != null}"
+                                              th:text="${#temporals.format(reply.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-25 12:30</span>
+                                        <span th:if="${reply.edited}"
+                                              class="badge text-bg-light border text-muted">수정됨</span>
+                                    </div>
+                                    <p class="mb-0 small comment-content ps-3" th:text="${reply.content}">대댓글 내용</p>
+                                </div>
+                                <button type="button"
+                                        class="btn btn-outline-danger btn-sm flex-shrink-0"
+                                        data-bs-toggle="modal"
+                                        data-bs-target="#deleteCommentModal"
+                                        th:attr="data-action=@{/admin/vintages/{vid}/comments/{cid}/delete(vid=${vintage.vintageId},cid=${reply.commentId})},data-is-root=false,data-reply-count=0,data-author=${reply.nickname}">
+                                    <i class="bi bi-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 매장 삭제 확인 모달 -->
+        <div class="modal fade" id="deleteVintageModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">빈티지 매장 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong th:text="${vintage.name}">매장</strong> 매장을 삭제하시겠습니까?</p>
+                        <p class="small text-danger mb-0">연결된 이미지, 댓글, 좋아요가 모두 영구 삭제되며 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form th:action="@{/admin/vintages/{id}/delete(id=${vintage.vintageId})}" method="post">
+                            <button type="submit" class="btn btn-danger btn-sm">영구 삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 댓글 삭제 확인 모달 -->
+        <div class="modal fade" id="deleteCommentModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">댓글 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong id="deleteCommentAuthor">작성자</strong>님의 댓글을 삭제하시겠습니까?</p>
+                        <p id="deleteCommentWarning" class="small text-danger mb-0">삭제된 댓글은 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form id="deleteCommentForm" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-danger btn-sm">삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 카카오맵 SDK (KAKAO_MAP_JS_KEY가 설정된 경우에만 로드) -->
+        <script th:if="${kakaoMapJsKey != null and !kakaoMapJsKey.isEmpty()}"
+                th:src="'//dapi.kakao.com/v2/maps/sdk.js?appkey=' + ${kakaoMapJsKey} + '&autoload=false'"></script>
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                // 1. 이미지 갤러리 썸네일 전환
+                const mainImg = document.getElementById('detailMainImage');
+                const mainBadge = document.getElementById('detailMainThumbBadge');
+                const openLink = document.getElementById('openOriginalImageLink');
+                const thumbBtns = document.querySelectorAll('.detail-thumb-btn');
+
+                thumbBtns.forEach(function (btn) {
+                    btn.addEventListener('click', function () {
+                        const url = btn.getAttribute('data-img-url');
+                        const isThumb = btn.getAttribute('data-is-thumb') === 'true';
+                        if (mainImg && url) mainImg.src = url;
+                        if (openLink && url) openLink.href = url;
+                        if (mainBadge) mainBadge.classList.toggle('d-none', !isThumb);
+
+                        thumbBtns.forEach(function (b) {
+                            b.classList.remove('border-success', 'border-2');
+                        });
+                        btn.classList.add('border-success', 'border-2');
+                    });
+                });
+
+                // 2. 댓글 삭제 모달 세팅
+                const commentModal = document.getElementById('deleteCommentModal');
+                if (commentModal) {
+                    commentModal.addEventListener('show.bs.modal', function (event) {
+                        const btn = event.relatedTarget;
+                        const action = btn.getAttribute('data-action');
+                        const author = btn.getAttribute('data-author') || '작성자';
+                        const isRoot = btn.getAttribute('data-is-root') === 'true';
+                        const replyCount = parseInt(btn.getAttribute('data-reply-count') || '0', 10);
+
+                        document.getElementById('deleteCommentForm').setAttribute('action', action);
+                        document.getElementById('deleteCommentAuthor').textContent = author;
+                        const warningEl = document.getElementById('deleteCommentWarning');
+                        if (isRoot && replyCount > 0) {
+                            warningEl.textContent = '최상위 댓글 삭제 시 연결된 대댓글 ' + replyCount + '건도 함께 영구 삭제됩니다.';
+                        } else {
+                            warningEl.textContent = '삭제된 댓글은 복구할 수 없습니다.';
+                        }
+                    });
+                }
+
+                // 3. 카카오맵 읽기 전용 핀 미리보기
+                const mapEl = document.getElementById('vintageDetailMap');
+                const sectionEl = document.querySelector('section[data-lat]');
+                if (mapEl && sectionEl && typeof kakao !== 'undefined' && kakao.maps) {
+                    const lat = parseFloat(sectionEl.getAttribute('data-lat'));
+                    const lon = parseFloat(sectionEl.getAttribute('data-lon'));
+                    if (!Number.isNaN(lat) && !Number.isNaN(lon)) {
+                        kakao.maps.load(function () {
+                            const pos = new kakao.maps.LatLng(lat, lon);
+                            const map = new kakao.maps.Map(mapEl, { center: pos, level: 3 });
+                            new kakao.maps.Marker({ position: pos, map: map });
+                        });
+                    }
+                }
+            });
+        </script>
+    </section>
+</div>
+</body>
+</html>

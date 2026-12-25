@@ -4,8 +4,11 @@ import com.vintly.application.vintage.VintageFacade;
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
 import com.vintly.domain.vintage.service.VintageService;
+import com.vintly.domain.vintagecomment.service.VintageCommentService;
 import com.vintly.domain.vintageimg.service.VintageImgService;
+import com.vintly.domain.vintagelike.service.VintageLikeService;
 import com.vintly.interfaces.vintage.VintageResponse;
+import com.vintly.interfaces.vintagecomment.VintageCommentException;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Value;
@@ -21,9 +24,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 @Controller
 @RequestMapping("/admin/vintages")
@@ -33,17 +39,23 @@ public class AdminVintageController {
 
     private final VintageService vintageService;
     private final VintageImgService vintageImgService;
+    private final VintageLikeService vintageLikeService;
+    private final VintageCommentService vintageCommentService;
     private final VintageFacade vintageFacade;
     private final String kakaoMapJsKey;
 
     public AdminVintageController(
             VintageService vintageService,
             VintageImgService vintageImgService,
+            VintageLikeService vintageLikeService,
+            VintageCommentService vintageCommentService,
             VintageFacade vintageFacade,
             @Value("${kakao.map.js-key:}") String kakaoMapJsKey
     ) {
         this.vintageService = vintageService;
         this.vintageImgService = vintageImgService;
+        this.vintageLikeService = vintageLikeService;
+        this.vintageCommentService = vintageCommentService;
         this.vintageFacade = vintageFacade;
         this.kakaoMapJsKey = kakaoMapJsKey != null ? kakaoMapJsKey.trim() : "";
     }
@@ -90,6 +102,55 @@ public class AdminVintageController {
         model.addAttribute("selectedState", state != null ? state : "");
         model.addAttribute("district", district != null ? district : "");
         return "admin/vintages/list";
+    }
+
+    @GetMapping("/{id}")
+    public String detail(@PathVariable Long id, Model model) {
+        Vintage vintage = vintageService.findBasicInfoById(id)
+                .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
+        List<VintageInfo.Image> images = vintageImgService.findImgListByVintageId(id);
+        int likeCount = vintageLikeService.countLikesByVintageId(id);
+        List<VintageInfo.Comment> comments = vintageCommentService.findCommentsByVintageId(id, List.of());
+        List<CommentThread> commentThreads = buildCommentThreads(comments);
+
+        VintageInfo.Image primaryImage = images.stream()
+                .filter(img -> vintage.getVintageImageId() != null
+                        && vintage.getVintageImageId().equals(img.vintageImgId()))
+                .findFirst()
+                .orElse(images.isEmpty() ? null : images.get(0));
+
+        long rootCommentCount = comments.stream()
+                .filter(c -> c.parentCommentId() == null || c.parentCommentId() == 0L)
+                .count();
+        long replyCommentCount = comments.size() - rootCommentCount;
+
+        model.addAttribute("activeMenu", "vintages");
+        model.addAttribute("pageTitle", vintage.getName());
+        model.addAttribute("vintage", vintage);
+        model.addAttribute("images", images);
+        model.addAttribute("primaryImage", primaryImage);
+        model.addAttribute("likeCount", likeCount);
+        model.addAttribute("commentThreads", commentThreads);
+        model.addAttribute("totalCommentCount", comments.size());
+        model.addAttribute("rootCommentCount", rootCommentCount);
+        model.addAttribute("replyCommentCount", replyCommentCount);
+        model.addAttribute("kakaoMapJsKey", kakaoMapJsKey);
+        return "admin/vintages/detail";
+    }
+
+    @PostMapping("/{id}/comments/{commentId}/delete")
+    public String deleteComment(
+            @PathVariable Long id,
+            @PathVariable Long commentId,
+            RedirectAttributes redirectAttributes
+    ) {
+        try {
+            vintageCommentService.deleteByAdmin(id, commentId);
+            redirectAttributes.addFlashAttribute("successMessage", "댓글이 삭제되었습니다.");
+        } catch (VintageCommentException.CommentNotFoundException e) {
+            redirectAttributes.addFlashAttribute("errorMessage", "이미 삭제되었거나 존재하지 않는 댓글입니다.");
+        }
+        return "redirect:/admin/vintages/" + id;
     }
 
     @GetMapping("/new")
@@ -174,7 +235,7 @@ public class AdminVintageController {
         }
 
         redirectAttributes.addFlashAttribute("successMessage", "빈티지 매장 정보가 수정되었습니다.");
-        return "redirect:/admin/vintages";
+        return "redirect:/admin/vintages/" + id;
     }
 
     @PostMapping("/{id}/delete")
@@ -219,4 +280,44 @@ public class AdminVintageController {
     private boolean contains(String value, String keyword) {
         return value != null && value.toLowerCase(Locale.ROOT).contains(keyword);
     }
+
+    private List<CommentThread> buildCommentThreads(List<VintageInfo.Comment> comments) {
+        if (comments == null || comments.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, List<VintageInfo.Comment>> repliesByParent = new LinkedHashMap<>();
+        List<VintageInfo.Comment> roots = new ArrayList<>();
+
+        for (VintageInfo.Comment comment : comments) {
+            if (comment.parentCommentId() == null || comment.parentCommentId() == 0L) {
+                roots.add(comment);
+            } else {
+                repliesByParent.computeIfAbsent(comment.parentCommentId(), k -> new ArrayList<>())
+                        .add(comment);
+            }
+        }
+
+        List<CommentThread> threads = new ArrayList<>();
+        for (VintageInfo.Comment root : roots) {
+            List<VintageInfo.Comment> replies = repliesByParent.remove(root.commentId());
+            if (replies != null) {
+                replies.sort(Comparator.comparing(VintageInfo.Comment::createdAt,
+                        Comparator.nullsLast(Comparator.naturalOrder())));
+            }
+            threads.add(new CommentThread(root, replies != null ? replies : List.of()));
+        }
+
+        // 혹시 부모 댓글이 누락된 대댓글이 남아 있으면 단독 항목으로 노출해 누락을 방지한다
+        for (List<VintageInfo.Comment> orphanReplies : repliesByParent.values()) {
+            for (VintageInfo.Comment orphan : orphanReplies) {
+                threads.add(new CommentThread(orphan, List.of()));
+            }
+        }
+        return threads;
+    }
+
+    public record CommentThread(
+            VintageInfo.Comment root,
+            List<VintageInfo.Comment> replies
+    ) {}
 }

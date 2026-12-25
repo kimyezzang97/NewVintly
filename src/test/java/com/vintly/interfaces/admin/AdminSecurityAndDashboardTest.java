@@ -151,9 +151,15 @@ class AdminSecurityAndDashboardTest {
     }
 
     @Test
-    @DisplayName("/favicon.ico는 비로그인 상태에서도 401로 차단되지 않는다.")
+    @DisplayName("/favicon.ico와 /admin/img/favicon.png는 비로그인 상태에서도 200 OK로 서빙된다.")
     void faviconIsPermittedWithoutAuth() throws Exception {
         mockMvc.perform(get("/favicon.ico"))
-                .andExpect(status().is(org.hamcrest.Matchers.not(401)));
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/admin/img/favicon.png"))
+                .andExpect(status().isOk());
+        mockMvc.perform(get("/admin/login"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/favicon.ico")))
+                .andExpect(content().string(containsString("/admin/img/favicon.png")));
     }
 }

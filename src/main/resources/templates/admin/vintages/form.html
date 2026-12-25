@@ -6,9 +6,14 @@
     <section th:attr="data-kakao-key=${kakaoMapJsKey}">
 
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm js-leave-guard">
-                <i class="bi bi-arrow-left me-1"></i>목록으로
-            </a>
+            <div class="d-flex gap-2">
+                <a th:if="${isEdit}" th:href="@{/admin/vintages/{id}(id=${vintageId})}" class="btn btn-outline-secondary btn-sm js-leave-guard">
+                    <i class="bi bi-arrow-left me-1"></i>상세로
+                </a>
+                <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary btn-sm js-leave-guard">
+                    <i class="bi bi-list-ul me-1"></i>목록으로
+                </a>
+            </div>
             <span class="small text-muted" th:if="${isEdit}" th:text="'매장 ID #' + ${vintageId}">매장 ID</span>
         </div>
 
@@ -178,7 +183,7 @@
                     </button>
                 </div>
                 <div class="d-flex flex-column flex-sm-row gap-2">
-                    <a th:href="@{/admin/vintages}" class="btn btn-outline-secondary js-leave-guard">취소</a>
+                    <a th:href="${isEdit} ? @{/admin/vintages/{id}(id=${vintageId})} : @{/admin/vintages}" class="btn btn-outline-secondary js-leave-guard">취소</a>
                     <button type="submit" id="btnSubmitVintage" class="btn btn-success px-4 fw-semibold">
                         <i class="bi bi-check-lg me-1"></i>
                         <span th:text="${isEdit} ? '수정 내용 저장' : '빈티지 매장 등록'">저장</span>
