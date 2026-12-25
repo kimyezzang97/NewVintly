@@ -53,6 +53,9 @@ services:
       - --collation-server=utf8mb4_general_ci
       - --innodb-buffer-pool-size=1G
       - --max-connections=100
+    ports:
+      # 로컬 PC(DataGrip) 접속은 SSH 터널링(127.0.0.1:3308) 전용 — 외부 인터넷 차단
+      - "127.0.0.1:3308:3306"
     volumes:
       - ./mariadb:/var/lib/mysql
     healthcheck:
