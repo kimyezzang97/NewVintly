@@ -36,6 +36,8 @@ class SecurityUtilTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(SecurityUtil::getCurrentMemberId)
                 .isInstanceOf(IllegalStateException.class);
+        assertThat(SecurityUtil.findCurrentEmail()).isEmpty();
+        assertThat(SecurityUtil.findCurrentMemberId()).isEmpty();
         assertThat(SecurityUtil.isAdmin()).isFalse();
     }
 

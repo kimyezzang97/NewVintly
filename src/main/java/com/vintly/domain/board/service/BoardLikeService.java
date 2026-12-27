@@ -53,8 +53,12 @@ public class BoardLikeService {
 
     @Transactional(readOnly = true)
     public BoardLikeResponse.BoardLike getStatus(Long boardId) {
-        Long memberId = SecurityUtil.getCurrentMemberId();
-        boolean liked = boardLikeRepository.existsLikeByBoardIdAndMemberId(boardId, memberId);
+        return getStatusForMember(boardId, SecurityUtil.getCurrentMemberId());
+    }
+
+    @Transactional(readOnly = true)
+    public BoardLikeResponse.BoardLike getStatusForMember(Long boardId, Long memberId) {
+        boolean liked = memberId != null && boardLikeRepository.existsLikeByBoardIdAndMemberId(boardId, memberId);
         long count = boardLikeRepository.countLikesByBoardId(boardId);
         return new BoardLikeResponse.BoardLike(liked, count);
     }

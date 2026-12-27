@@ -10,6 +10,7 @@ import com.vintly.domain.vintageimg.entity.VintageImg;
 import com.vintly.domain.vintageimg.service.VintageImgService;
 import com.vintly.domain.vintagelike.service.VintageLikeService;
 import com.vintly.interfaces.vintage.VintageRequest;
+import com.vintly.interfaces.vintage.VintageResponse;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -19,6 +20,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockMultipartFile;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -56,9 +58,33 @@ class VintageFacadeTest {
 
     @AfterEach
     void tearDown() {
+        SecurityContextHolder.clearContext();
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @Test
+    @DisplayName("비로그인 사용자도 빈티지 매장 상세를 조회할 수 있고 liked=false로 반환된다.")
+    void getVintage_allowsAnonymousUser() {
+        // Arrange
+        SecurityContextHolder.clearContext();
+        Vintage vintage = vintage(1L, 100L);
+        given(vintageService.findBasicInfoById(1L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(1L)).willReturn(List.of());
+        given(vintageLikeService.countLikesByVintageId(1L)).willReturn(5);
+        given(vintageCommentService.findCommentsByVintageId(1L, List.of())).willReturn(List.of());
+
+        // Act
+        VintageResponse.Vintage response = vintageFacade.getVintage(1L);
+
+        // Assert
+        assertThat(response.vintageId()).isEqualTo(1L);
+        assertThat(response.name()).isEqualTo("기존 매장");
+        assertThat(response.likeCount()).isEqualTo(5);
+        assertThat(response.liked()).isFalse();
+        verify(memberService, never()).findByEmail(any());
+        verify(memberBlockService, never()).findBlockedIds(any());
     }
 
     @Test

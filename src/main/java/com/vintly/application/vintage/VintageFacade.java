@@ -105,10 +105,11 @@ public class VintageFacade {
         // 3. 좋아요 수 조회
         int likeCount = vintageLikeService.countLikesByVintageId(vintageId);
 
-        // 4. 사용자 좋아요 여부 확인
-        String email = SecurityUtil.getCurrentEmail();
-        Optional<Member> optMember = memberService.findByEmail(email);
-        Long memberId = optMember.map(Member::getMemberId).orElse(null);
+        // 4. 사용자 좋아요 여부 확인 (비로그인 시 null → liked=false)
+        Long memberId = SecurityUtil.findCurrentEmail()
+                .flatMap(memberService::findByEmail)
+                .map(Member::getMemberId)
+                .orElse(null);
 
         boolean liked = false;
         if (memberId != null) {
