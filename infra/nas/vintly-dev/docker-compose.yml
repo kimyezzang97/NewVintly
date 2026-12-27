@@ -93,6 +93,20 @@ services:
       - proxy-net
       - monitoring-net
 
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/kimyezzang97/vintly-web:dev-latest}
+    container_name: vintly-dev-web
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      TZ: Asia/Seoul
+      NODE_ENV: production
+      INTERNAL_BACKEND_ORIGIN: http://vintly-dev-app:8080
+      NEXT_PUBLIC_SITE_URL: ${COMPANY_BASE_URL:-https://kimyezzang.synology.me}
+      NEXT_PUBLIC_ALLOW_INDEXING: "false"
+    networks:
+      - proxy-net
+
 networks:
   vintly-dev-net:
     external: true
