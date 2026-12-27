@@ -83,6 +83,18 @@
             font-size: 13px;
             color: #9e9e9e;
         }
+
+        .login-btn {
+            display: inline-block;
+            margin-top: 20px;
+            padding: 12px 28px;
+            background: #261E1B;
+            color: #ffffff;
+            text-decoration: none;
+            border-radius: 999px;
+            font-size: 14px;
+            font-weight: 700;
+        }
     </style>
 </head>
 <body>
@@ -96,7 +108,8 @@
         <h1>이메일 인증 완료!</h1>
         <p>회원가입이 완료되었습니다.<br>이제 로그인하실 수 있습니다.</p>
         <div class="divider"></div>
-        <p class="note">앱으로 돌아가 로그인해 주세요.</p>
+        <a href="/auth/login" class="login-btn">Vintly 웹에서 로그인하기</a>
+        <p class="note" style="margin-top: 14px;">앱을 사용 중이라면 앱으로 돌아가 로그인해 주세요.</p>
     </div>
 </body>
 </html>

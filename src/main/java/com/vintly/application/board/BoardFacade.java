@@ -43,15 +43,17 @@ public class BoardFacade {
     private final MemberService memberService;
     private final MemberBlockService memberBlockService;
 
-    // 게시글 목록 조회 (검색)
+    // 게시글 목록 조회 (검색 — 비로그인 시 차단 필터 미적용)
     @Transactional(readOnly = true)
     public Page<BoardResponse.BoardList> getBoardList(String keyword, Pageable pageable) {
-        List<Long> blockedIds = memberBlockService.findBlockedIds(SecurityUtil.getCurrentMemberId());
+        List<Long> blockedIds = SecurityUtil.findCurrentMemberId()
+                .map(memberBlockService::findBlockedIds)
+                .orElse(List.of());
         return boardService.getBoardList(keyword, pageable, blockedIds)
                 .map(BoardResponse.BoardList::from);
     }
 
-    // 게시글 상세 조회
+    // 게시글 상세 조회 (비로그인 시 liked=false, 차단 필터 미적용)
     @Transactional(rollbackFor = Exception.class)
     public BoardResponse.BoardDetail getBoard(Long boardId) {
         Board board = boardService.findById(boardId)
@@ -60,11 +62,14 @@ public class BoardFacade {
         boardService.incrementViewCount(boardId);
 
         List<BoardInfo.BoardImgInfo> imgList = boardImgService.findImgListByBoardId(boardId);
-        List<Long> blockedIds = memberBlockService.findBlockedIds(SecurityUtil.getCurrentMemberId());
+        Long currentMemberId = SecurityUtil.findCurrentMemberId().orElse(null);
+        List<Long> blockedIds = currentMemberId != null
+                ? memberBlockService.findBlockedIds(currentMemberId)
+                : List.of();
 
         List<BoardInfo.Comment> comments = boardCommentService.findCommentsByBoardId(boardId, blockedIds);
 
-        var likeStatus = boardLikeService.getStatus(boardId);
+        var likeStatus = boardLikeService.getStatusForMember(boardId, currentMemberId);
 
         BoardInfo.BoardDetail detail = new BoardInfo.BoardDetail(
                 board.getBoardId(),

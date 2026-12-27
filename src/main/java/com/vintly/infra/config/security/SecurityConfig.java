@@ -129,7 +129,14 @@ public class SecurityConfig {
                                 .requestMatchers("/api/v1/members/nickname/**", "/api/v1/members/email/**", "/api/v1/members/join").permitAll()
                                 .requestMatchers("/api/v1/auth/**").permitAll()
                                 .requestMatchers("/members/verify/**").permitAll()
-                                //.requestMatchers("/api/v1/vintages/**").permitAll()
+                                // 공개 조회 API (웹/SEO 비로그인 열람 허용, CUD 및 개인화 API는 인증 필수 유지)
+                                .requestMatchers(HttpMethod.GET,
+                                        "/api/v1/vintages",
+                                        "/api/v1/vintages/search",
+                                        "/api/v1/vintages/{id}",
+                                        "/api/v1/boards",
+                                        "/api/v1/boards/{id}",
+                                        "/api/v1/youtube-links").permitAll()
                                 .requestMatchers("/swagger-ui/**", "/v3/api-docs/**").permitAll()
                                 .requestMatchers("/actuator/health", "/actuator/prometheus").permitAll()
                                 .requestMatchers("/", "/favicon.ico", "/robots.txt").permitAll()

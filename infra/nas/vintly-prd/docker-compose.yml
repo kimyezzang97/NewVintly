@@ -53,6 +53,9 @@ services:
       - --collation-server=utf8mb4_general_ci
       - --innodb-buffer-pool-size=1G
       - --max-connections=100
+    ports:
+      # 로컬 PC(DataGrip) 접속은 SSH 터널링(127.0.0.1:3308) 전용 — 외부 인터넷 차단
+      - "127.0.0.1:3308:3306"
     volumes:
       - ./mariadb:/var/lib/mysql
     healthcheck:
@@ -100,6 +103,20 @@ services:
     container_name: vintly-prd-green
     profiles:
       - green
+
+  web:
+    image: ${WEB_IMAGE:-ghcr.io/kimyezzang97/vintly-web:prd-latest}
+    container_name: vintly-prd-web
+    restart: unless-stopped
+    mem_limit: 256m
+    environment:
+      TZ: Asia/Seoul
+      NODE_ENV: production
+      INTERNAL_BACKEND_ORIGIN: ${COMPANY_BASE_URL:-https://vintly.co.kr}
+      NEXT_PUBLIC_SITE_URL: ${COMPANY_BASE_URL:-https://vintly.co.kr}
+      NEXT_PUBLIC_ALLOW_INDEXING: "true"
+    networks:
+      - proxy-net
 
 networks:
   vintly-prd-net:

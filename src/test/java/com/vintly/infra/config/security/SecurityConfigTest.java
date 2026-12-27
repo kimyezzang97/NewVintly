@@ -46,6 +46,30 @@ class SecurityConfigTest {
 
     @RestController
     static class StubVintageController {
+        @GetMapping("/api/v1/vintages")
+        String listVintages() { return "ok"; }
+
+        @GetMapping("/api/v1/vintages/search")
+        String searchVintages() { return "ok"; }
+
+        @GetMapping("/api/v1/vintages/{id}")
+        String getVintage(@PathVariable Long id) { return "ok"; }
+
+        @GetMapping("/api/v1/boards")
+        String listBoards() { return "ok"; }
+
+        @GetMapping("/api/v1/boards/{id}")
+        String getBoard(@PathVariable Long id) { return "ok"; }
+
+        @GetMapping("/api/v1/youtube-links")
+        String listYoutubeLinks() { return "ok"; }
+
+        @GetMapping("/api/v1/members/me")
+        String getMe() { return "ok"; }
+
+        @GetMapping("/api/v1/blocks")
+        String getBlocks() { return "ok"; }
+
         @PostMapping("/api/v1/vintages")
         String createVintage() { return "ok"; }
 
@@ -60,6 +84,24 @@ class SecurityConfigTest {
 
         @PostMapping("/api/v1/vintages/{id}/comments")
         String commentVintage(@PathVariable Long id) { return "ok"; }
+    }
+
+    @Test
+    @DisplayName("비로그인 사용자도 공개 조회 API(매장·게시글·유튜브)는 200으로 열람할 수 있고, 개인화/쓰기 API는 401로 차단된다.")
+    void anonymousCanReadPublicEndpointsButNotProtectedEndpoints() throws Exception {
+        // Act & Assert — 공개 조회 허용
+        mockMvc.perform(get("/api/v1/vintages")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/vintages/search")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/vintages/1")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/boards")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/boards/1")).andExpect(status().isOk());
+        mockMvc.perform(get("/api/v1/youtube-links")).andExpect(status().isOk());
+
+        // Act & Assert — 개인화 조회 및 쓰기 차단
+        mockMvc.perform(get("/api/v1/members/me")).andExpect(status().isUnauthorized());
+        mockMvc.perform(get("/api/v1/blocks")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/vintages/1/likes")).andExpect(status().isUnauthorized());
+        mockMvc.perform(post("/api/v1/vintages/1/comments")).andExpect(status().isUnauthorized());
     }
 
     @Test

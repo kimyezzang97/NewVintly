@@ -304,7 +304,7 @@ class BoardFacadeTest {
         given(boardImgService.findImgListByBoardId(10L)).willReturn(List.of());
         given(memberBlockService.findBlockedIds(1L)).willReturn(List.of());
         given(boardCommentService.findCommentsByBoardId(10L, List.of())).willReturn(List.of());
-        given(boardLikeService.getStatus(10L)).willReturn(new BoardLikeResponse.BoardLike(false, 0L));
+        given(boardLikeService.getStatusForMember(10L, 1L)).willReturn(new BoardLikeResponse.BoardLike(false, 0L));
 
         // Act
         BoardResponse.BoardDetail detail = boardFacade.getBoard(10L);
@@ -312,6 +312,29 @@ class BoardFacadeTest {
         // Assert
         verify(boardService).incrementViewCount(10L);
         assertThat(detail.viewCount()).isEqualTo(6);
+    }
+
+    @Test
+    @DisplayName("비로그인 사용자도 게시글 상세 조회 시 차단 필터 없이 liked=false로 정상 열람할 수 있다.")
+    void getBoard_allowsAnonymousUser() {
+        // Arrange — SecurityContext 비어 있음 (비로그인)
+        Member writer = member(1L, "writer@test.local");
+        Board board = board(10L, writer);
+        ReflectionTestUtils.setField(board, "viewCount", 2);
+
+        given(boardService.findById(10L)).willReturn(Optional.of(board));
+        given(boardImgService.findImgListByBoardId(10L)).willReturn(List.of());
+        given(boardCommentService.findCommentsByBoardId(10L, List.of())).willReturn(List.of());
+        given(boardLikeService.getStatusForMember(10L, null)).willReturn(new BoardLikeResponse.BoardLike(false, 3L));
+
+        // Act
+        BoardResponse.BoardDetail detail = boardFacade.getBoard(10L);
+
+        // Assert
+        verify(memberBlockService, never()).findBlockedIds(any());
+        assertThat(detail.liked()).isFalse();
+        assertThat(detail.likeCount()).isEqualTo(3L);
+        assertThat(detail.viewCount()).isEqualTo(3);
     }
 
     // --- helpers ---

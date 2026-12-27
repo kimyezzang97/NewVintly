@@ -1,5 +1,5 @@
 # [활성화 방법]
-# 1. 아래 <NAS_DEV_DOMAIN> 을 실제 Synology NAS 도메인(예: mynas.synology.me)으로 치환
+# 1. 아래 <NAS_DEV_DOMAIN> 을 실제 Synology NAS 도메인(예: kimyezzang.synology.me)으로 치환
 # 2. 해당 도메인 SSL 인증서 발급 완료 후 이 파일을 vintly-dev.conf 로 복사
 # 3. docker exec infra-nginx nginx -t && docker exec infra-nginx nginx -s reload
 #
@@ -18,7 +18,7 @@ server {
     ssl_session_timeout 10m;
 
     # 정적 이미지 서빙 (https://<NAS_DEV_DOMAIN>/images/...)
-    location /images/ {
+    location ^~ /images/ {
         alias /var/www/vintly-dev/uploads/images/;
         access_log off;
         expires 30d;
@@ -29,7 +29,7 @@ server {
     }
 
     # Actuator 외부 접근 차단
-    location /actuator {
+    location ^~ /actuator {
         return 403;
     }
 
@@ -38,7 +38,7 @@ server {
         return 301 /grafana/;
     }
 
-    location /grafana/ {
+    location ^~ /grafana/ {
         set $grafana_upstream http://infra-grafana:3000;
 
         proxy_pass $grafana_upstream;
@@ -51,11 +51,27 @@ server {
         proxy_set_header Connection "upgrade";
     }
 
-    # Spring Boot DEV API (동적 DNS 해석)
-    location / {
+    # Spring Boot DEV 백엔드 전용 경로 (REST API, 인증 필터, 어드민, 이메일 인증, Swagger)
+    location ~ ^/(api/|login$|logout$|admin(/|$)|members/verify/|swagger-ui(/|\.html$)|v3/api-docs(/|$)) {
         set $vintly_dev_upstream http://vintly-dev-app:8080;
 
         proxy_pass $vintly_dev_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # 사용자 웹 프론트엔드 DEV (Next.js standalone)
+    location / {
+        set $vintly_dev_web_upstream http://vintly-dev-web:3000;
+
+        proxy_pass $vintly_dev_web_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;

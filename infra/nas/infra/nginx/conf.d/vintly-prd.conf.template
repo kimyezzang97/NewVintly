@@ -17,7 +17,7 @@ server {
     # 정적 이미지 서빙 (https://vintly.co.kr/images/...)
     # 파일명에 타임스탬프+UUID가 포함되어 불변이므로 장기 브라우저 캐시 허용
     # nosniff + sandbox CSP로 동일 출처 스크립트 실행(Stored XSS) 방어 심층화
-    location /images/ {
+    location ^~ /images/ {
         alias /var/www/vintly-prd/uploads/images/;
         access_log off;
         expires 365d;
@@ -28,15 +28,31 @@ server {
     }
 
     # Actuator(헬스/프로메테우스) 외부 접근 차단 (내부 monitoring-net에서만 스크랩)
-    location /actuator {
+    location ^~ /actuator {
         return 403;
     }
 
-    # Spring Boot PRD API (Blue/Green 동적 upstream)
-    location / {
+    # Spring Boot PRD 백엔드 전용 경로 (Blue/Green 동적 upstream)
+    location ~ ^/(api/|login$|logout$|admin(/|$)|members/verify/|swagger-ui(/|\.html$)|v3/api-docs(/|$)) {
         include /etc/nginx/upstream/vintly-prd.inc;
 
         proxy_pass $vintly_prd_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # 사용자 웹 프론트엔드 PRD (Next.js standalone)
+    location / {
+        set $vintly_prd_web_upstream http://vintly-prd-web:3000;
+
+        proxy_pass $vintly_prd_web_upstream;
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
