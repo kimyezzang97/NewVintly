@@ -11,6 +11,8 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 
+import java.util.List;
+
 @Tag(name = "Vintage", description = "빈티지 매장 관련 API")
 public interface SwaggerVintageApi {
 
@@ -34,4 +36,7 @@ public interface SwaggerVintageApi {
             @Parameter(description = "시/도 (예: 서울특별시)", example = "서울특별시") @RequestParam(required = false) String state,
             @Parameter(description = "시/구 (예: 마포구)", example = "마포구") @RequestParam(required = false) String district
     );
+
+    @Operation(summary = "내가 좋아요한 빈티지 매장 ID 목록 조회", description = "로그인한 사용자가 좋아요를 누른 빈티지 매장 ID 목록을 조회합니다.", security = @SecurityRequirement(name = "access"))
+    ApiResponse<List<Long>> getMyLikedVintageIds();
 }

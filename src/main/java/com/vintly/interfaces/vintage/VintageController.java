@@ -10,6 +10,8 @@ import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/api/v1/vintages")
 @Validated
@@ -67,6 +69,12 @@ public class VintageController implements SwaggerVintageApi {
                                            @RequestParam(required = false) String district) {
 
         return new ApiResponse<>(true, 200, "", vintageService.findByLocation(state, district));
+    }
+
+    // 내가 좋아요한 빈티지 매장 ID 목록 조회
+    @GetMapping("/likes/me")
+    public ApiResponse<List<Long>> getMyLikedVintageIds() {
+        return new ApiResponse<>(true, 200, "", vintageFacade.getMyLikedVintageIds());
     }
 
     // 위치 기반 검색 (추후) /api/vintages/nearby?lat=37.5&lon=127.0&radius=3 (km 단위) d

@@ -20,6 +20,7 @@ import org.springframework.security.authentication.UsernamePasswordAuthenticatio
 import org.springframework.security.core.context.SecurityContextHolder;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -88,6 +89,21 @@ class VintageLikeServiceTest {
         // Act & Assert
         assertThatThrownBy(() -> vintageLikeService.unlike(999L))
                 .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("로그인한 사용자가 좋아요한 빈티지 매장 ID 목록을 조회한다.")
+    void getMyLikedVintageIds_returnsLikedIdsForCurrentMember() {
+        // Arrange
+        authenticate(7L, "user@test.local");
+        given(vintageLikeRepository.findLikedVintageIdsByMemberId(7L)).willReturn(List.of(12L, 5L, 1L));
+
+        // Act
+        List<Long> result = vintageLikeService.getMyLikedVintageIds();
+
+        // Assert
+        assertThat(result).containsExactly(12L, 5L, 1L);
+        verify(vintageLikeRepository).findLikedVintageIdsByMemberId(7L);
     }
 
     private void authenticate(Long memberId, String email) {
