@@ -1,9 +1,12 @@
 package com.vintly.interfaces.auth;
 
 import com.vintly.domain.auth.service.AuthService;
+import com.vintly.domain.auth.service.KakaoAuthService;
 import com.vintly.infra.config.swagger.api.SwaggerAuthApi;
+import com.vintly.interfaces.presentation.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
@@ -19,9 +22,11 @@ import java.io.IOException;
 public class AuthController implements SwaggerAuthApi {
 
     private final AuthService authService;
+    private final KakaoAuthService kakaoAuthService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, KakaoAuthService kakaoAuthService) {
         this.authService = authService;
+        this.kakaoAuthService = kakaoAuthService;
     }
 
     @Value("${company.base-url}")
@@ -47,6 +52,26 @@ public class AuthController implements SwaggerAuthApi {
     @PostMapping("/reissue")
     public ResponseEntity<?> reissue(HttpServletRequest request, HttpServletResponse response){
         return authService.reissue(request, response);
+    }
+
+    // 카카오 로그인 설정 조회
+    @GetMapping("/kakao/config")
+    public ApiResponse<AuthResponse.KakaoConfig> getKakaoConfig() {
+        return new ApiResponse<>(true, 200, "", kakaoAuthService.getConfig());
+    }
+
+    // 카카오 OAuth 로그인
+    @PostMapping("/kakao/login")
+    public ApiResponse<AuthResponse.KakaoLoginResult> loginWithKakao(
+            @Valid @RequestBody AuthRequest.KakaoLogin request,
+            HttpServletResponse response
+    ) {
+        return new ApiResponse<>(
+                true,
+                200,
+                "",
+                kakaoAuthService.loginWithKakao(request.code(), request.redirectUri(), response)
+        );
     }
 
 }

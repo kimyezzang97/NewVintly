@@ -1,5 +1,6 @@
 package com.vintly.interfaces.presentation;
 
+import com.vintly.interfaces.auth.AuthException;
 import com.vintly.interfaces.block.MemberBlockException;
 import com.vintly.interfaces.board.BoardCommentException;
 import com.vintly.interfaces.board.BoardException;
@@ -11,6 +12,7 @@ import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.ConstraintViolationException;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.ResponseEntity;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -86,6 +88,15 @@ public class GlobalExceptionHandler {
     }
 
     /**
+     * [auth]
+     */
+    @ExceptionHandler(AuthException.KakaoOAuthException.class)
+    protected ResponseEntity<ApiResponse<?>> kakaoOAuthException(AuthException.KakaoOAuthException e) {
+        return ResponseEntity.status(e.getStatusCode())
+                .body(new ApiResponse<>(false, e.getStatusCode(), e.getMessage(), null));
+    }
+
+    /**
      * [member]
      */
     // 닉네임 규칙 valid
@@ -121,6 +132,12 @@ public class GlobalExceptionHandler {
     // 현재 비밀번호 불일치
     @ExceptionHandler(MemberException.PasswordNotMatchException.class)
     protected ApiResponse<?> passwordNotMatch(MemberException.PasswordNotMatchException e) {
+        return new ApiResponse<>(false, 400, e.getMessage(), null);
+    }
+
+    // 소셜 전용 계정의 비밀번호 변경 시도
+    @ExceptionHandler(MemberException.SocialAccountPasswordException.class)
+    protected ApiResponse<?> socialAccountPassword(MemberException.SocialAccountPasswordException e) {
         return new ApiResponse<>(false, 400, e.getMessage(), null);
     }
 

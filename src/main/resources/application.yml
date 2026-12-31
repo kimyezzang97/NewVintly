@@ -34,6 +34,14 @@ kakao:
   map:
     # 미설정 시 다음 우편번호 주소 검색 + 위경도 수동 입력으로 안전 폴백
     js-key: ${KAKAO_MAP_JS_KEY:}
+  oauth:
+    # 미설정 시 프론트에서 카카오 로그인 버튼 자동 숨김
+    rest-api-key: ${KAKAO_REST_API_KEY:}
+    client-secret: ${KAKAO_CLIENT_SECRET:}
+    token-uri: ${KAKAO_TOKEN_URI:https://kauth.kakao.com/oauth/token}
+    user-info-uri: ${KAKAO_USER_INFO_URI:https://kapi.kakao.com/v2/user/me}
+    # 비워두면 cors.allowed-origins + /auth/kakao/callback 으로 자동 허용 목록 구성
+    allowed-redirect-uris: ${KAKAO_ALLOWED_REDIRECT_URIS:}
 
 ---
 # 운영(PRD) 프로파일 — 모든 민감 값은 NAS Docker .env에서 환경변수로 주입 (자격증명 커밋 금지)

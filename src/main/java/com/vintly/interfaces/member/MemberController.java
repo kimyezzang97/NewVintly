@@ -79,10 +79,11 @@ public class MemberController implements SwaggerMemberApi {
         return new ApiResponse<>(true, 200, "비밀번호가 변경되었습니다.", null);
     }
 
-    // 회원 탈퇴 (refresh 쿠키 만료 헤더 포함)
+    // 회원 탈퇴 (refresh 쿠키 만료 헤더 포함; 소셜 전용 계정은 password 생략 가능)
     @DeleteMapping("/me")
-    public ApiResponse<?> withdrawMember(@Valid @RequestBody MemberRequest.WithdrawMember request, HttpServletResponse response) {
-        memberFacade.withdrawMember(SecurityUtil.getCurrentEmail(), request.password());
+    public ApiResponse<?> withdrawMember(@RequestBody(required = false) MemberRequest.WithdrawMember request, HttpServletResponse response) {
+        String password = request != null ? request.password() : null;
+        memberFacade.withdrawMember(SecurityUtil.getCurrentEmail(), password);
         response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
         return new ApiResponse<>(true, 200, "회원 탈퇴가 완료되었습니다.", null);
     }

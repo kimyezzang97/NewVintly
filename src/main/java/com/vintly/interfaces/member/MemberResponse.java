@@ -16,14 +16,18 @@ public class MemberResponse {
             String email,
 
             @Schema(description = "권한")
-            String role
+            String role,
+
+            @Schema(description = "가입 경로 (LOCAL, KAKAO)")
+            String authProvider
     ) {
         public static Me from(Member member) {
             return new Me(
                     member.getMemberId(),
                     member.getNickname(),
                     member.getEmail(),
-                    member.getRole()
+                    member.getRole(),
+                    member.getAuthProvider().name()
             );
         }
     }
