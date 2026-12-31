@@ -40,6 +40,18 @@
                                 <div class="invalid-feedback" th:if="${#fields.hasErrors('name')}" th:errors="*{name}"></div>
                             </div>
 
+                            <div class="mb-3">
+                                <label for="instagram" class="form-label small fw-semibold">
+                                    인스타그램 <span class="text-muted fw-normal">(선택)</span>
+                                </label>
+                                <input type="text" id="instagram" th:field="*{instagram}"
+                                       class="form-control" th:classappend="${#fields.hasErrors('instagram')} ? ' is-invalid'"
+                                       maxlength="255"
+                                       placeholder="예: @millionarchive 또는 https://www.instagram.com/millionarchive/">
+                                <div class="invalid-feedback" th:if="${#fields.hasErrors('instagram')}" th:errors="*{instagram}"></div>
+                                <div class="form-text small">비워두면 인스타그램 링크가 노출되지 않습니다. (@계정명 또는 인스타그램 URL 입력)</div>
+                            </div>
+
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 mt-4">
                                 <label class="form-label small fw-semibold mb-0">주소 및 위치 좌표 <span class="text-danger">*</span></label>
                                 <div class="d-flex flex-wrap gap-1">

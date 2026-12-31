@@ -52,9 +52,18 @@ public class Vintage extends BaseEntity {
     @Column(name = "vintage_imgae_id")
     private Long vintageImageId;
 
+    @Comment("인스타그램 계정 또는 URL (선택)")
+    @Column(name = "instagram", length = 255)
+    private String instagram;
+
     // 생성자 대신 정적 팩토리 메서드
     public static Vintage create(String name, String state, String district, String detailAddr,
                                  BigDecimal lat, BigDecimal lon, Long vintageImageId) {
+        return create(name, state, district, detailAddr, lat, lon, vintageImageId, null);
+    }
+
+    public static Vintage create(String name, String state, String district, String detailAddr,
+                                 BigDecimal lat, BigDecimal lon, Long vintageImageId, String instagram) {
         Vintage vintage = new Vintage();
         vintage.name = name;
         vintage.state = state;
@@ -63,7 +72,16 @@ public class Vintage extends BaseEntity {
         vintage.lat = lat;
         vintage.lon = lon;
         vintage.vintageImageId = vintageImageId;
+        vintage.instagram = normalizeInstagram(instagram);
         return vintage;
+    }
+
+    public static String normalizeInstagram(String instagram) {
+        if (instagram == null) {
+            return null;
+        }
+        String trimmed = instagram.trim();
+        return trimmed.isEmpty() ? null : trimmed;
     }
 
     // 대표 이미지 적용
@@ -82,6 +100,12 @@ public class Vintage extends BaseEntity {
     // 매장 정보 수정 (부분 PATCH 요청에서 누락된 null 필드는 기존 값을 유지한다)
     public void updateInfo(String name, String state, String district, String detailAddr,
                            BigDecimal lat, BigDecimal lon) {
+        updateInfo(name, state, district, detailAddr, lat, lon, null);
+    }
+
+    // 매장 정보 수정 (instagram은 null이면 기존 값 유지, 빈 문자열이면 미등록(null)으로 초기화)
+    public void updateInfo(String name, String state, String district, String detailAddr,
+                           BigDecimal lat, BigDecimal lon, String instagram) {
         if (name != null) {
             this.name = name;
         }
@@ -99,6 +123,9 @@ public class Vintage extends BaseEntity {
         }
         if (lon != null) {
             this.lon = lon;
+        }
+        if (instagram != null) {
+            this.instagram = normalizeInstagram(instagram);
         }
     }
 }

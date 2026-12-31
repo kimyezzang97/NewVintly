@@ -72,7 +72,8 @@ public class VintageService {
                 createVintage.detailAddr(),
                 createVintage.lat(),
                 createVintage.lon(),
-                null // 나중에 대표 이미지 ID 세팅
+                null, // 나중에 대표 이미지 ID 세팅
+                createVintage.instagram()
         );
 
         return vintageRepository.save(vintage);

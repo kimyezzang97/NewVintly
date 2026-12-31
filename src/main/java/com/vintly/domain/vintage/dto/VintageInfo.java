@@ -69,6 +69,9 @@ public class VintageInfo {
             // 경도
             BigDecimal lon,
 
+            // 인스타그램 계정 또는 URL (선택)
+            String instagram,
+
             // 이미지 리스트
             List<Image> imgList,
 

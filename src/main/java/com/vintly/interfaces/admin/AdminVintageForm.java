@@ -6,6 +6,7 @@ import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -45,6 +46,9 @@ public class AdminVintageForm {
     @DecimalMax(value = "180.0", message = "경도는 180 이하이어야 합니다.")
     private BigDecimal lon;
 
+    @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
+    private String instagram;
+
     private List<Long> remainImgIdList = new ArrayList<>();
 
     private Long thumbnailImgId;
@@ -59,6 +63,7 @@ public class AdminVintageForm {
         form.setDetailAddr(vintage.getDetailAddr());
         form.setLat(vintage.getLat());
         form.setLon(vintage.getLon());
+        form.setInstagram(vintage.getInstagram());
         form.setRemainImgIdList(new ArrayList<>(existingImgIds));
         form.setThumbnailImgId(vintage.getVintageImageId());
         return form;
@@ -75,7 +80,7 @@ public class AdminVintageForm {
 
     public VintageRequest.CreateVintage toCreateRequest() {
         return new VintageRequest.CreateVintage(
-                name, state, district, detailAddr, lat, lon, nonEmptyImages()
+                name, state, district, detailAddr, lat, lon, nonEmptyImages(), instagram
         );
     }
 
@@ -83,7 +88,7 @@ public class AdminVintageForm {
         List<Long> remainIds = remainImgIdList != null ? remainImgIdList : List.of();
         List<MultipartFile> newFiles = nonEmptyImages();
         return new VintageRequest.UpdateVintage(
-                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles, thumbnailImgId
+                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles, thumbnailImgId, instagram
         );
     }
 }

@@ -94,6 +94,22 @@
                                 <span th:text="${vintage.lon}">126.978000</span>
                             </dd>
 
+                            <dt class="col-sm-3 text-muted fw-semibold">인스타그램</dt>
+                            <dd class="col-sm-9 mb-2">
+                                <a th:if="${instagramUrl != null}"
+                                   th:href="${instagramUrl}"
+                                   target="_blank" rel="noopener noreferrer"
+                                   class="text-decoration-none">
+                                    <i class="bi bi-instagram me-1"></i>
+                                    <span th:text="${vintage.instagram}">@millionarchive</span>
+                                    <i class="bi bi-box-arrow-up-right ms-1 small"></i>
+                                </a>
+                                <span th:if="${instagramUrl == null and vintage.instagram != null and !vintage.instagram.isEmpty()}"
+                                      th:text="${vintage.instagram}">@millionarchive</span>
+                                <span th:if="${vintage.instagram == null or vintage.instagram.isEmpty()}"
+                                      class="text-muted">미등록</span>
+                            </dd>
+
                             <dt class="col-sm-3 text-muted fw-semibold" th:if="${vintage.createdAt != null}">등록일</dt>
                             <dd class="col-sm-9 mb-2 text-muted" th:if="${vintage.createdAt != null}"
                                 th:text="${#temporals.format(vintage.createdAt, 'yyyy-MM-dd HH:mm')}">2026-12-25 12:00</dd>

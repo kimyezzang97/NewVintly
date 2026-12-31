@@ -104,7 +104,7 @@ class AdminVintageControllerTest {
     void detailPage_rendersVintageInfoImagesLikesAndComments() throws Exception {
         // Arrange
         Vintage vintage = Vintage.create("연남 빈티지", "서울특별시", "마포구", "연남동 1-1",
-                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L, "@yeonnam_vintage");
         ReflectionTestUtils.setField(vintage, "vintageId", 10L);
         ReflectionTestUtils.setField(vintage, "createdAt", LocalDateTime.of(2026, 12, 20, 14, 30));
         ReflectionTestUtils.setField(vintage, "updatedAt", LocalDateTime.of(2026, 12, 25, 10, 0));
@@ -127,6 +127,8 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("연남 빈티지")))
+                .andExpect(content().string(containsString("@yeonnam_vintage")))
+                .andExpect(content().string(containsString("https://www.instagram.com/yeonnam_vintage/")))
                 .andExpect(content().string(containsString("42")))
                 .andExpect(content().string(containsString("빈티지러버")))
                 .andExpect(content().string(containsString("옷 상태 너무 좋아요!")))
@@ -180,6 +182,7 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("주소 검색")))
+                .andExpect(content().string(containsString("name=\"instagram\"")))
                 .andExpect(content().string(containsString("t1.kakaocdn.net")))
                 .andExpect(content().string(not(containsString("t1.daumcdn.net"))))
                 .andExpect(content().string(containsString("test-kakao-key")))
@@ -202,6 +205,7 @@ class AdminVintageControllerTest {
                         .param("detailAddr", "연무장길 10")
                         .param("lat", "37.544500")
                         .param("lon", "127.056000")
+                        .param("instagram", "@seongsu_vintage")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/vintages"))
@@ -210,6 +214,7 @@ class AdminVintageControllerTest {
         ArgumentCaptor<VintageRequest.CreateVintage> captor = ArgumentCaptor.forClass(VintageRequest.CreateVintage.class);
         verify(vintageFacade).createVintage(captor.capture());
         assertThat(captor.getValue().name()).isEqualTo("성수 빈티지");
+        assertThat(captor.getValue().instagram()).isEqualTo("@seongsu_vintage");
         assertThat(captor.getValue().images()).hasSize(1);
     }
 
@@ -258,7 +263,7 @@ class AdminVintageControllerTest {
     void editForm_loadsExistingVintageAndImages() throws Exception {
         // Arrange
         Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
-                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L, "@existing_shop");
         ReflectionTestUtils.setField(vintage, "vintageId", 10L);
         given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
         given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
@@ -270,6 +275,7 @@ class AdminVintageControllerTest {
         mockMvc.perform(get("/admin/vintages/10/edit"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("기존 매장")))
+                .andExpect(content().string(containsString("@existing_shop")))
                 .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage/1.jpg")))
                 .andExpect(content().string(containsString("대표")))
                 .andExpect(content().string(containsString("name=\"thumbnailImgId\"")))
@@ -308,6 +314,7 @@ class AdminVintageControllerTest {
                         .param("lon", "126.978000")
                         .param("remainImgIdList", "102")
                         .param("thumbnailImgId", "102")
+                        .param("instagram", "https://www.instagram.com/updated_shop/")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/vintages/10"))
@@ -318,6 +325,7 @@ class AdminVintageControllerTest {
         assertThat(captor.getValue().name()).isEqualTo("수정된 매장");
         assertThat(captor.getValue().remainImgIdList()).containsExactly(102L);
         assertThat(captor.getValue().thumbnailImgId()).isEqualTo(102L);
+        assertThat(captor.getValue().instagram()).isEqualTo("https://www.instagram.com/updated_shop/");
         assertThat(captor.getValue().imgList()).hasSize(1);
     }
 
@@ -326,7 +334,7 @@ class AdminVintageControllerTest {
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void updateVintage_withZeroImages_returnsFormWithError() throws Exception {
         Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
-                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L, "@existing_shop");
         ReflectionTestUtils.setField(vintage, "vintageId", 10L);
         given(vintageService.findBasicInfoById(10L)).willReturn(Optional.of(vintage));
         given(vintageImgService.findImgListByVintageId(10L)).willReturn(List.of(
@@ -353,7 +361,7 @@ class AdminVintageControllerTest {
     void updateVintage_illegalArgument_returnsFormWithError() throws Exception {
         // Arrange
         Vintage vintage = Vintage.create("기존 매장", "서울특별시", "마포구", "연남동 1-1",
-                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L);
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"), 101L, "@existing_shop");
         ReflectionTestUtils.setField(vintage, "vintageId", 10L);
         willThrow(new IllegalArgumentException("이미지는 최대 10장까지 업로드 가능합니다."))
                 .given(vintageFacade).updateVintage(eq(10L), any());

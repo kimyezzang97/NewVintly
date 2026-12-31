@@ -65,6 +65,9 @@ public class VintageResponse {
             @Schema(description = "경도")
             BigDecimal lon,
 
+            @Schema(description = "인스타그램 계정 또는 URL (미등록 시 null)")
+            String instagram,
+
             @Schema(description = "이미지 리스트")
             List<Image> imgList,
 
@@ -86,6 +89,7 @@ public class VintageResponse {
                     info.detailAddr(),
                     info.lat(),
                     info.lon(),
+                    info.instagram(),
                     info.imgList().stream()
                             .map(Image::from)
                             .toList(),
