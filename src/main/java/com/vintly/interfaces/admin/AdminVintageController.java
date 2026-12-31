@@ -145,8 +145,23 @@ public class AdminVintageController {
     }
 
     @GetMapping("/new")
-    public String createForm(Model model) {
-        populateFormModel(model, new AdminVintageForm(), false, null, List.of(), null);
+    public String createForm(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String instagram,
+            @RequestParam(required = false) String requestedAddress,
+            Model model
+    ) {
+        AdminVintageForm form = new AdminVintageForm();
+        if (name != null && !name.isBlank()) {
+            form.setName(name.trim());
+        }
+        if (instagram != null && !instagram.isBlank()) {
+            form.setInstagram(instagram.trim());
+        }
+        if (requestedAddress != null && !requestedAddress.isBlank()) {
+            model.addAttribute("requestedAddress", requestedAddress.trim());
+        }
+        populateFormModel(model, form, false, null, List.of(), null);
         return "admin/vintages/form";
     }
 

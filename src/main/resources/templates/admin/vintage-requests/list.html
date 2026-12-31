@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('매장 등록 요청')}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <!-- 상태 탭 + 키워드 검색 -->
+        <div class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-body p-3">
+                <div class="d-flex flex-column flex-lg-row justify-content-between align-items-stretch align-items-lg-center gap-3">
+                    <!-- 상태 탭 -->
+                    <ul class="nav nav-pills flex-wrap gap-1">
+                        <li class="nav-item">
+                            <a class="nav-link py-1 px-3 small"
+                               th:classappend="${selectedStatus == null} ? ' active'"
+                               th:href="@{/admin/vintage-requests(keyword=${keyword})}">
+                                전체 <span class="badge text-bg-light text-dark ms-1" th:text="${counts.total}">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link py-1 px-3 small"
+                               th:classappend="${selectedStatus != null and selectedStatus.name() == 'PENDING'} ? ' active'"
+                               th:href="@{/admin/vintage-requests(status='PENDING',keyword=${keyword})}">
+                                대기 <span class="badge text-bg-warning ms-1" th:text="${counts.pending}">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link py-1 px-3 small"
+                               th:classappend="${selectedStatus != null and selectedStatus.name() == 'APPROVED'} ? ' active'"
+                               th:href="@{/admin/vintage-requests(status='APPROVED',keyword=${keyword})}">
+                                승인 <span class="badge text-bg-success ms-1" th:text="${counts.approved}">0</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link py-1 px-3 small"
+                               th:classappend="${selectedStatus != null and selectedStatus.name() == 'REJECTED'} ? ' active'"
+                               th:href="@{/admin/vintage-requests(status='REJECTED',keyword=${keyword})}">
+                                반려 <span class="badge text-bg-secondary ms-1" th:text="${counts.rejected}">0</span>
+                            </a>
+                        </li>
+                    </ul>
+
+                    <!-- 검색 폼 -->
+                    <form th:action="@{/admin/vintage-requests}" method="get" class="d-flex align-items-center gap-2">
+                        <input th:if="${selectedStatus != null}" type="hidden" name="status" th:value="${selectedStatus.name()}">
+                        <input type="text" name="keyword" th:value="${keyword}"
+                               class="form-control form-control-sm" style="min-width: 210px;"
+                               placeholder="매장명·주소·대표님·연락처">
+                        <button type="submit" class="btn btn-dark btn-sm flex-shrink-0">
+                            <i class="bi bi-search me-1"></i>검색
+                        </button>
+                        <a th:if="${keyword != null and !keyword.isEmpty()}"
+                           th:href="@{/admin/vintage-requests(status=${selectedStatus})}"
+                           class="btn btn-outline-secondary btn-sm flex-shrink-0" title="검색 초기화">
+                            <i class="bi bi-arrow-counterclockwise"></i>
+                        </a>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 빈 목록 상태 -->
+        <div th:if="${requests.isEmpty()}" class="card border-0 shadow-sm rounded-3">
+            <div class="card-body py-5 text-center text-muted">
+                <i class="bi bi-inbox fs-1 d-block mb-2 opacity-50"></i>
+                <p class="mb-0">조건에 맞는 매장 등록 요청이 없습니다.</p>
+            </div>
+        </div>
+
+        <!-- PC 테이블 뷰 (md 이상) -->
+        <div th:if="${!requests.isEmpty()}" class="card border-0 shadow-sm rounded-3 d-none d-md-block">
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                    <tr>
+                        <th style="width: 72px;">ID</th>
+                        <th style="width: 84px;">상태</th>
+                        <th>매장명 / 주소</th>
+                        <th style="width: 150px;">인스타그램</th>
+                        <th style="width: 140px;">대표님 / 연락처</th>
+                        <th style="width: 130px;">신청 회원</th>
+                        <th style="width: 145px;">접수일</th>
+                        <th style="width: 80px;" class="text-end">보기</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="r : ${requests.content}">
+                        <td class="text-muted small" th:text="'#' + ${r.requestId}">#1</td>
+                        <td>
+                            <span class="badge"
+                                  th:classappend="${r.status.name() == 'PENDING'} ? ' text-bg-warning' : (${r.status.name() == 'APPROVED'} ? ' text-bg-success' : ' text-bg-secondary')"
+                                  th:text="${r.status.description}">대기</span>
+                        </td>
+                        <td>
+                            <a th:href="@{/admin/vintage-requests/{id}(id=${r.requestId})}"
+                               class="fw-semibold text-decoration-none text-dark d-block"
+                               th:text="${r.shopName}">매장명</a>
+                            <span class="small text-muted d-block text-truncate" style="max-width: 280px;"
+                                  th:text="${r.address}">주소</span>
+                        </td>
+                        <td class="small text-truncate" style="max-width: 150px;">
+                            <span th:if="${r.instagram != null and !r.instagram.isEmpty()}" th:text="${r.instagram}">@insta</span>
+                            <span th:if="${r.instagram == null or r.instagram.isEmpty()}" class="text-muted">-</span>
+                        </td>
+                        <td class="small">
+                            <div class="fw-semibold" th:text="${r.ownerName}">홍길동</div>
+                            <div class="text-muted font-monospace" th:text="${r.contact}">010-1234-5678</div>
+                        </td>
+                        <td class="small">
+                            <span th:if="${r.requesterNickname != null}" th:text="${r.requesterNickname}">신청자</span>
+                            <span th:if="${r.requesterNickname == null}" class="badge text-bg-secondary">탈퇴회원</span>
+                        </td>
+                        <td class="small text-muted"
+                            th:text="${r.createdAt != null ? #temporals.format(r.createdAt, 'yyyy-MM-dd HH:mm') : '-'}">2027-01-01 12:00</td>
+                        <td class="text-end">
+                            <a th:href="@{/admin/vintage-requests/{id}(id=${r.requestId})}"
+                               class="btn btn-outline-dark btn-sm">상세</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 모바일 카드 뷰 (md 미만) -->
+        <div th:if="${!requests.isEmpty()}" class="d-md-none d-flex flex-column gap-2">
+            <a th:each="r : ${requests.content}"
+               th:href="@{/admin/vintage-requests/{id}(id=${r.requestId})}"
+               class="card border-0 shadow-sm rounded-3 text-decoration-none text-dark">
+                <div class="card-body p-3">
+                    <div class="d-flex justify-content-between align-items-center gap-2 mb-1">
+                        <div class="d-flex align-items-center gap-2 min-w-0">
+                            <span class="badge flex-shrink-0"
+                                  th:classappend="${r.status.name() == 'PENDING'} ? ' text-bg-warning' : (${r.status.name() == 'APPROVED'} ? ' text-bg-success' : ' text-bg-secondary')"
+                                  th:text="${r.status.description}">대기</span>
+                            <strong class="text-truncate" th:text="${r.shopName}">매장명</strong>
+                        </div>
+                        <span class="small text-muted flex-shrink-0" th:text="'#' + ${r.requestId}">#1</span>
+                    </div>
+                    <p class="small text-muted mb-2 text-truncate" th:text="${r.address}">주소</p>
+                    <div class="d-flex justify-content-between align-items-center small text-muted">
+                        <span>
+                            대표: <strong class="text-dark" th:text="${r.ownerName}">홍길동</strong>
+                            · <span class="font-monospace" th:text="${r.contact}">010-1234-5678</span>
+                        </span>
+                        <span th:text="${r.createdAt != null ? #temporals.format(r.createdAt, 'MM-dd HH:mm') : ''}"></span>
+                    </div>
+                </div>
+            </a>
+        </div>
+
+        <!-- 페이지네이션 -->
+        <nav th:if="${requests.totalPages > 1}" aria-label="매장 등록 요청 페이지 이동" class="mt-4">
+            <ul class="pagination pagination-sm justify-content-center flex-wrap mb-0">
+                <li class="page-item" th:classappend="${requests.first} ? ' disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintage-requests(page=${requests.number - 1}, status=${selectedStatus}, keyword=${keyword})}">이전</a>
+                </li>
+                <li class="page-item"
+                    th:each="i : ${#numbers.sequence(T(java.lang.Math).max(0, requests.number - 2), T(java.lang.Math).min(requests.totalPages - 1, requests.number + 2))}"
+                    th:classappend="${i == requests.number} ? ' active'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintage-requests(page=${i}, status=${selectedStatus}, keyword=${keyword})}"
+                       th:text="${i + 1}">1</a>
+                </li>
+                <li class="page-item" th:classappend="${requests.last} ? ' disabled'">
+                    <a class="page-link"
+                       th:href="@{/admin/vintage-requests(page=${requests.number + 1}, status=${selectedStatus}, keyword=${keyword})}">다음</a>
+                </li>
+            </ul>
+        </nav>
+    </section>
+</div>
+</body>
+</html>

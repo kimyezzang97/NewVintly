@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('매장 등록 요청 #' + ${req.requestId})}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <!-- 상단 바 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <a th:href="@{/admin/vintage-requests}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>요청 목록으로
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <a th:href="@{/admin/vintages/new(name=${req.shopName}, instagram=${req.instagram}, requestedAddress=${req.address})}"
+                   class="btn btn-success btn-sm px-3 fw-semibold">
+                    <i class="bi bi-plus-circle me-1"></i>이 정보로 새 매장 등록
+                </a>
+                <span class="badge fs-6 px-3 py-2"
+                      th:classappend="${req.status.name() == 'PENDING'} ? ' text-bg-warning' : (${req.status.name() == 'APPROVED'} ? ' text-bg-success' : ' text-bg-secondary')"
+                      th:text="${req.status.description}">대기</span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <!-- 좌측: 요청 매장 정보 -->
+            <div class="col-12 col-lg-7">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4">
+                        <div class="mb-3">
+                            <span class="badge text-bg-light border text-muted mb-1"
+                                  th:text="'요청 ID #' + ${req.requestId}">요청 ID #1</span>
+                            <h2 class="h5 fw-bold mb-0" th:text="${req.shopName}">매장명</h2>
+                        </div>
+
+                        <dl class="row small mb-0">
+                            <dt class="col-sm-3 text-muted fw-semibold">매장 주소</dt>
+                            <dd class="col-sm-9 mb-3" th:text="${req.address}">서울 성동구 성수이로 152 2층</dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">인스타그램</dt>
+                            <dd class="col-sm-9 mb-3">
+                                <a th:if="${instagramUrl != null}"
+                                   th:href="${instagramUrl}"
+                                   target="_blank" rel="noopener noreferrer"
+                                   class="text-decoration-none">
+                                    <i class="bi bi-instagram me-1"></i>
+                                    <span th:text="${req.instagram}">@millionarchive</span>
+                                    <i class="bi bi-box-arrow-up-right ms-1 small"></i>
+                                </a>
+                                <span th:if="${instagramUrl == null and req.instagram != null and !req.instagram.isEmpty()}"
+                                      th:text="${req.instagram}">@millionarchive</span>
+                                <span th:if="${req.instagram == null or req.instagram.isEmpty()}"
+                                      class="text-muted">미등록</span>
+                            </dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">접수일</dt>
+                            <dd class="col-sm-9 mb-2 text-muted"
+                                th:text="${req.createdAt != null ? #temporals.format(req.createdAt, 'yyyy-MM-dd HH:mm') : '-'}">2027-01-01 12:00</dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">최종 갱신</dt>
+                            <dd class="col-sm-9 mb-0 text-muted"
+                                th:text="${req.updatedAt != null ? #temporals.format(req.updatedAt, 'yyyy-MM-dd HH:mm') : '-'}">2027-01-01 12:00</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측: 대표님 / 연락처 / 신청 회원 / 개인정보 동의 -->
+            <div class="col-12 col-lg-5">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4">
+                        <h2 class="h6 fw-bold mb-3">대표님 및 신청자 정보</h2>
+                        <dl class="row small mb-0">
+                            <dt class="col-4 text-muted fw-semibold">대표님 이름</dt>
+                            <dd class="col-8 mb-2 fw-semibold" th:text="${req.ownerName}">홍길동</dd>
+
+                            <dt class="col-4 text-muted fw-semibold">연락처</dt>
+                            <dd class="col-8 mb-3 font-monospace" th:text="${req.contact}">010-1234-5678</dd>
+
+                            <dt class="col-4 text-muted fw-semibold">신청 회원</dt>
+                            <dd class="col-8 mb-3">
+                                <div th:if="${req.requesterNickname != null}">
+                                    <span class="fw-semibold" th:text="${req.requesterNickname}">닉네임</span>
+                                    <span class="text-muted small" th:text="'(#' + ${req.requesterId} + ')'"></span>
+                                    <div class="text-muted small" th:if="${req.requesterEmail != null}" th:text="${req.requesterEmail}"></div>
+                                </div>
+                                <span th:if="${req.requesterNickname == null}" class="badge text-bg-secondary">탈퇴회원</span>
+                            </dd>
+
+                            <dt class="col-4 text-muted fw-semibold">개인정보 동의</dt>
+                            <dd class="col-8 mb-0">
+                                <span th:if="${req.privacyAgreed}" class="badge text-bg-success">동의함</span>
+                                <span th:if="${!req.privacyAgreed}" class="badge text-bg-danger">미동의</span>
+                                <div class="text-muted small mt-1"
+                                     th:if="${req.privacyAgreedAt != null}"
+                                     th:text="'동의 일시: ' + ${#temporals.format(req.privacyAgreedAt, 'yyyy-MM-dd HH:mm')}"></div>
+                            </dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 하단: 관리자 검토/처리 액션 -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-3 p-lg-4">
+                <div th:if="${req.status.name() == 'PENDING'}">
+                    <h2 class="h6 fw-bold mb-1">요청 검토 처리</h2>
+                    <p class="small text-muted mb-3">
+                        승인 또는 반려 처리 후에는 상태를 되돌릴 수 없습니다. 필요 시 관리자 메모를 함께 남겨주세요.
+                    </p>
+
+                    <div class="mb-3">
+                        <label for="adminMemoInput" class="form-label small fw-semibold">관리자 메모 (선택, 최대 500자)</label>
+                        <textarea id="adminMemoInput" rows="2" maxlength="500"
+                                  class="form-control form-control-sm"
+                                  placeholder="예: 전화 확인 완료 후 매장 등록 진행 / 중복 요청으로 반려"></textarea>
+                    </div>
+
+                    <div class="d-flex flex-column flex-sm-row gap-2">
+                        <form th:action="@{/admin/vintage-requests/{id}/approve(id=${req.requestId})}"
+                              method="post" class="js-request-action-form">
+                            <input type="hidden" name="adminMemo" class="js-hidden-memo">
+                            <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold w-100"
+                                    onclick="return confirm('이 매장 등록 요청을 승인 처리하시겠습니까?');">
+                                <i class="bi bi-check-lg me-1"></i>승인 처리
+                            </button>
+                        </form>
+                        <form th:action="@{/admin/vintage-requests/{id}/reject(id=${req.requestId})}"
+                              method="post" class="js-request-action-form">
+                            <input type="hidden" name="adminMemo" class="js-hidden-memo">
+                            <button type="submit" class="btn btn-outline-danger btn-sm px-4 fw-semibold w-100"
+                                    onclick="return confirm('이 매장 등록 요청을 반려 처리하시겠습니까?');">
+                                <i class="bi bi-x-lg me-1"></i>반려 처리
+                            </button>
+                        </form>
+                    </div>
+                </div>
+
+                <div th:if="${req.status.name() != 'PENDING'}">
+                    <div class="d-flex align-items-center gap-2 small text-muted mb-2">
+                        <i class="bi bi-check-circle-fill text-success" th:if="${req.status.name() == 'APPROVED'}"></i>
+                        <i class="bi bi-slash-circle text-secondary" th:if="${req.status.name() == 'REJECTED'}"></i>
+                        <span>
+                            이 요청은 이미 <strong class="text-dark" th:text="${req.status.description}">승인</strong> 상태입니다.
+                        </span>
+                    </div>
+                    <div th:if="${req.adminMemo != null and !req.adminMemo.isBlank()}"
+                         class="p-3 bg-light rounded-2 small">
+                        <div class="text-muted fw-semibold mb-1">관리자 메모</div>
+                        <div class="comment-content" th:text="${req.adminMemo}"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script th:if="${req.status.name() == 'PENDING'}">
+            document.addEventListener('DOMContentLoaded', function () {
+                const memoInput = document.getElementById('adminMemoInput');
+                document.querySelectorAll('.js-request-action-form').forEach(function (form) {
+                    form.addEventListener('submit', function () {
+                        const hidden = form.querySelector('.js-hidden-memo');
+                        if (hidden && memoInput) {
+                            hidden.value = memoInput.value || '';
+                        }
+                    });
+                });
+            });
+        </script>
+    </section>
+</div>
+</body>
+</html>

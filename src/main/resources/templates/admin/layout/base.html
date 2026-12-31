@@ -46,6 +46,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'vintageRequests'} ? ' active'" th:href="@{/admin/vintage-requests}">
+                        <i class="bi bi-inbox"></i>
+                        <span>매장 등록 요청</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" th:classappend="${activeMenu == 'reports'} ? ' active'" th:href="@{/admin/reports}">
                         <i class="bi bi-flag"></i>
                         <span>신고 관리</span>

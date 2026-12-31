@@ -22,6 +22,12 @@
             <span th:text="${formError}"></span>
         </div>
 
+        <div th:if="${requestedAddress != null}" class="alert alert-info py-2 small" role="alert">
+            <i class="bi bi-info-circle me-1"></i>
+            <strong>요청된 주소 참고:</strong> <span th:text="${requestedAddress}"></span>
+            <span class="text-muted ms-1">(아래 주소 검색 버튼으로 정확한 주소·좌표를 입력해 주세요)</span>
+        </div>
+
         <form th:action="${isEdit} ? @{/admin/vintages/{id}(id=${vintageId})} : @{/admin/vintages}"
               th:object="${form}" method="post" enctype="multipart/form-data" id="vintageForm">
 

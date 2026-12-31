@@ -190,6 +190,20 @@ class AdminVintageControllerTest {
     }
 
     @Test
+    @DisplayName("매장 등록 요청에서 넘어온 쿼리 파라미터로 매장명·인스타그램과 요청 주소 참고 배너가 미리 채워진다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createForm_prefillsFromShopRequestParams() throws Exception {
+        mockMvc.perform(get("/admin/vintages/new")
+                        .param("name", "밀리언아카이브")
+                        .param("instagram", "@millionarchive")
+                        .param("requestedAddress", "서울 성동구 성수이로 152 2층"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("밀리언아카이브")))
+                .andExpect(content().string(containsString("@millionarchive")))
+                .andExpect(content().string(containsString("서울 성동구 성수이로 152 2층")));
+    }
+
+    @Test
     @DisplayName("유효한 매장 정보와 이미지로 등록 POST 시 VintageFacade를 호출하고 목록으로 리다이렉트한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void createVintage_callsFacadeAndRedirects() throws Exception {
