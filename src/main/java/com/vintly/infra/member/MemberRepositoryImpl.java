@@ -50,6 +50,11 @@ public class MemberRepositoryImpl implements MemberRepository {
     }
 
     @Override
+    public Optional<Member> findByKakaoId(String kakaoId) {
+        return memberJpaRepository.findByKakaoId(kakaoId);
+    }
+
+    @Override
     public Member save(Member member) {
         return memberJpaRepository.saveAndFlush(member);
     }

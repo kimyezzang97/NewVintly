@@ -24,6 +24,9 @@ public interface MemberJpaRepository extends JpaRepository<Member, Long> {
     // login 시 email(ID로 씀) 로 유저 정보 가져오기
     Optional<Member> findByEmail(String email);
 
+    // 카카오 고유 ID로 유저 정보 가져오기
+    Optional<Member> findByKakaoId(String kakaoId);
+
     Member save(Member member);
 
     long countByUseStatus(Use useStatus);

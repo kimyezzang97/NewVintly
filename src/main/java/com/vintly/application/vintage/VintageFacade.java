@@ -140,6 +140,12 @@ public class VintageFacade {
         return VintageResponse.Vintage.from(detail);
     }
 
+    // 로그인 사용자가 좋아요한 빈티지 매장 ID 목록 조회
+    @Transactional(readOnly = true)
+    public List<Long> getMyLikedVintageIds() {
+        return vintageLikeService.getMyLikedVintageIds();
+    }
+
     // 빈티지 매장 수정
     @CacheEvict(cacheNames = "vintages", allEntries = true)
     @Transactional(rollbackFor = Exception.class)

@@ -14,6 +14,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -75,5 +77,11 @@ public class VintageLikeService {
         long count = vintageLikeRepository.countLikesByVintageId(vintageId);
 
         return new VintageLikeResponse.VintageLike(liked, count);
+    }
+
+    // 로그인 사용자가 좋아요한 빈티지 매장 ID 목록 조회
+    @Transactional(readOnly = true)
+    public List<Long> getMyLikedVintageIds() {
+        return vintageLikeRepository.findLikedVintageIdsByMemberId(SecurityUtil.getCurrentMemberId());
     }
 }

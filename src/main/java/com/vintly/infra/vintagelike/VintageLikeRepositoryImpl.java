@@ -6,6 +6,8 @@ import com.vintly.domain.vintagelike.entity.VintageLike;
 import com.vintly.domain.vintagelike.repo.VintageLikeRepository;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 @Repository
 public class VintageLikeRepositoryImpl implements VintageLikeRepository {
 
@@ -27,6 +29,12 @@ public class VintageLikeRepositoryImpl implements VintageLikeRepository {
     @Override
     public boolean existsLikeByVintageIdAndMemberId(Long vintageId, Long memberId) {
         return dslRepository.existsLikeByVintageIdAndMemberId(vintageId, memberId);
+    }
+
+    // 해당 사용자가 좋아요한 빈티지 매장 ID 목록 조회
+    @Override
+    public List<Long> findLikedVintageIdsByMemberId(Long memberId) {
+        return dslRepository.findLikedVintageIdsByMemberId(memberId);
     }
 
     @Override

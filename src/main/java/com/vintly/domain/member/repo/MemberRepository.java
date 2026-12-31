@@ -27,6 +27,9 @@ public interface MemberRepository {
     // login 시 email(ID로 씀) 로 유저 정보 가져오기
     Optional<Member> findByEmail(String email);
 
+    // 카카오 고유 ID로 유저 정보 가져오기
+    Optional<Member> findByKakaoId(String kakaoId);
+
     Member save(Member member);
 
     void delete(Member member);

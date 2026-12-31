@@ -1,6 +1,7 @@
 package com.vintly.domain.member.entity;
 
 import com.vintly.domain.BaseEntity;
+import com.vintly.domain.member.AuthProvider;
 import com.vintly.domain.member.Use;
 import jakarta.persistence.*;
 import lombok.*;
@@ -11,13 +12,13 @@ import java.time.LocalDateTime;
 
 
 @Getter
-@AllArgsConstructor
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @EntityListeners(AuditingEntityListener.class) // JPA 생성 시간 자동 적용
 @Entity(name = "member")
 @Table(name = "member", uniqueConstraints = {
         @UniqueConstraint(name = "uk_member_email", columnNames = {"email"}),
-        @UniqueConstraint(name = "uk_member_nickname", columnNames = {"nickname"})
+        @UniqueConstraint(name = "uk_member_nickname", columnNames = {"nickname"}),
+        @UniqueConstraint(name = "uk_member_kakao_id", columnNames = {"kakao_id"})
 })
 public class Member extends BaseEntity {
 
@@ -58,6 +59,68 @@ public class Member extends BaseEntity {
     @Comment("닉네임 최종 변경 일시")
     @Column(name = "nickname_updated_at")
     private LocalDateTime nicknameUpdatedAt;
+
+    @Comment("가입 경로 (LOCAL, KAKAO)")
+    @Enumerated(EnumType.STRING)
+    @Column(name = "auth_provider", nullable = false, length = 20, columnDefinition = "varchar(20) default 'LOCAL'")
+    private AuthProvider authProvider = AuthProvider.LOCAL;
+
+    @Comment("카카오 회원 고유 ID")
+    @Column(name = "kakao_id", length = 64)
+    private String kakaoId;
+
+    // 기존 일반 회원 생성자 (기존 호출부 및 테스트 호환 유지)
+    public Member(Long memberId, String email, String password, String nickname,
+                  String emailCode, String role, Use useStatus,
+                  LocalDateTime deletedAt, LocalDateTime nicknameUpdatedAt) {
+        this(memberId, email, password, nickname, emailCode, role, useStatus,
+                deletedAt, nicknameUpdatedAt, AuthProvider.LOCAL, null);
+    }
+
+    public Member(Long memberId, String email, String password, String nickname,
+                  String emailCode, String role, Use useStatus,
+                  LocalDateTime deletedAt, LocalDateTime nicknameUpdatedAt,
+                  AuthProvider authProvider, String kakaoId) {
+        this.memberId = memberId;
+        this.email = email;
+        this.password = password;
+        this.nickname = nickname;
+        this.emailCode = emailCode;
+        this.role = role;
+        this.useStatus = useStatus;
+        this.deletedAt = deletedAt;
+        this.nicknameUpdatedAt = nicknameUpdatedAt;
+        this.authProvider = authProvider != null ? authProvider : AuthProvider.LOCAL;
+        this.kakaoId = kakaoId;
+    }
+
+    public static Member createKakaoMember(String email, String encodedRandomPassword, String nickname, String kakaoId) {
+        return new Member(
+                null,
+                email,
+                encodedRandomPassword,
+                nickname,
+                null,
+                "ROLE_USER",
+                Use.Y,
+                null,
+                null,
+                AuthProvider.KAKAO,
+                kakaoId
+        );
+    }
+
+    public AuthProvider getAuthProvider() {
+        return authProvider != null ? authProvider : AuthProvider.LOCAL;
+    }
+
+    public boolean isSocialOnly() {
+        return getAuthProvider() != AuthProvider.LOCAL;
+    }
+
+    public void linkKakao(String kakaoId) {
+        this.kakaoId = kakaoId;
+    }
 
     public void enableMember(){
         this.useStatus = Use.Y;

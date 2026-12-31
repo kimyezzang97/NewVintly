@@ -44,6 +44,13 @@ public class MemberException {
         }
     }
 
+    // 소셜 전용 계정의 비밀번호 변경 시도
+    public static class SocialAccountPasswordException extends RuntimeException {
+        public SocialAccountPasswordException() {
+            super("소셜 로그인 계정은 비밀번호를 변경할 수 없습니다.");
+        }
+    }
+
     // 닉네임 변경 - 닉네임 중복
     public static class ConflictNicknameException extends RuntimeException {
         public ConflictNicknameException() {

@@ -4,6 +4,8 @@ import com.querydsl.jpa.impl.JPAQueryFactory;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
+import java.util.List;
+
 import static com.vintly.domain.vintagelike.entity.QVintageLike.vintageLike;
 
 @Repository
@@ -35,5 +37,15 @@ public class VintageLikeQueryDslRepository {
                 .fetchFirst();
 
         return result != null;
+    }
+
+    // 해당 사용자가 좋아요한 빈티지 매장 ID 목록 조회 (최근 좋아요 순)
+    public List<Long> findLikedVintageIdsByMemberId(Long memberId) {
+        return queryFactory
+                .select(vintageLike.vintage.vintageId)
+                .from(vintageLike)
+                .where(vintageLike.member.memberId.eq(memberId))
+                .orderBy(vintageLike.vintageLikeId.desc())
+                .fetch();
     }
 }

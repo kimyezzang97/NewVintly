@@ -45,8 +45,7 @@ public class MemberRequest {
     ) {}
 
     public record WithdrawMember(
-            @Schema(description = "현재 비밀번호", example = "current@123")
-            @NotBlank(message = "비밀번호를 입력해주세요.")
+            @Schema(description = "현재 비밀번호 (일반 계정 필수, 소셜 전용 계정 생략 가능)", example = "current@123")
             String password
     ) {}
 
