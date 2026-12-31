@@ -70,6 +70,10 @@ public class VintageRegisterRequest extends BaseEntity {
     @Column(name = "admin_memo", length = 500)
     private String adminMemo;
 
+    @Comment("대표 소유 확인 사진 경로 (선택)")
+    @Column(name = "ownership_proof_img_path", length = 500)
+    private String ownershipProofImgPath;
+
     public static VintageRegisterRequest create(
             Member requester,
             String shopName,
@@ -78,6 +82,19 @@ public class VintageRegisterRequest extends BaseEntity {
             String ownerName,
             String contact,
             boolean privacyAgreed
+    ) {
+        return create(requester, shopName, address, instagram, ownerName, contact, privacyAgreed, null);
+    }
+
+    public static VintageRegisterRequest create(
+            Member requester,
+            String shopName,
+            String address,
+            String instagram,
+            String ownerName,
+            String contact,
+            boolean privacyAgreed,
+            String ownershipProofImgPath
     ) {
         if (requester == null) {
             throw new IllegalArgumentException("신청 회원 정보가 필요합니다.");
@@ -96,6 +113,7 @@ public class VintageRegisterRequest extends BaseEntity {
         request.privacyAgreed = true;
         request.privacyAgreedAt = LocalDateTime.now();
         request.status = VintageRegisterRequestStatus.PENDING;
+        request.ownershipProofImgPath = normalizeOptionalMemo(ownershipProofImgPath);
         return request;
     }
 

@@ -11,6 +11,8 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.List;
+
 @Component
 @RequiredArgsConstructor
 public class AdminVintageRegisterRequestFacade {
@@ -35,9 +37,11 @@ public class AdminVintageRegisterRequestFacade {
     }
 
     @Transactional(readOnly = true)
-    public VintageRegisterRequestInfo.AdminSummary getRequestDetail(Long requestId) {
-        return requestRepository.findAdminRequestById(requestId)
+    public AdminRequestDetail getRequestDetail(Long requestId) {
+        VintageRegisterRequestInfo.AdminSummary summary = requestRepository.findAdminRequestById(requestId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 매장 등록 요청을 찾을 수 없습니다."));
+        List<VintageRegisterRequestInfo.Image> images = requestRepository.findImagesByRequestId(requestId);
+        return new AdminRequestDetail(summary, images);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -59,5 +63,10 @@ public class AdminVintageRegisterRequestFacade {
             long pending,
             long approved,
             long rejected
+    ) {}
+
+    public record AdminRequestDetail(
+            VintageRegisterRequestInfo.AdminSummary request,
+            List<VintageRegisterRequestInfo.Image> images
     ) {}
 }

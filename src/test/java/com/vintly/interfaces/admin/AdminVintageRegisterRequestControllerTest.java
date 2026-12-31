@@ -81,7 +81,13 @@ class AdminVintageRegisterRequestControllerTest {
     void detailPage_rendersDetailsAndPrefillLink() throws Exception {
         // Arrange
         given(requestFacade.getRequestDetail(10L))
-                .willReturn(sampleSummary(10L, VintageRegisterRequestStatus.PENDING));
+                .willReturn(new AdminVintageRegisterRequestFacade.AdminRequestDetail(
+                        sampleSummary(10L, VintageRegisterRequestStatus.PENDING),
+                        List.of(
+                                new VintageRegisterRequestInfo.Image(1L, "https://vintly.co.kr/images/vintage-request/1.jpg", 0),
+                                new VintageRegisterRequestInfo.Image(2L, "https://vintly.co.kr/images/vintage-request/2.jpg", 1)
+                        )
+                ));
 
         // Act & Assert
         mockMvc.perform(get("/admin/vintage-requests/10"))
@@ -89,6 +95,8 @@ class AdminVintageRegisterRequestControllerTest {
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("밀리언아카이브")))
                 .andExpect(content().string(containsString("https://www.instagram.com/millionarchive/")))
+                .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage-request/1.jpg")))
+                .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage-request-proof/p.jpg")))
                 .andExpect(content().string(containsString("홍길동")))
                 .andExpect(content().string(containsString("010-1234-5678")))
                 .andExpect(content().string(containsString("동의함")))
@@ -153,6 +161,7 @@ class AdminVintageRegisterRequestControllerTest {
                 "@millionarchive",
                 "홍길동",
                 "010-1234-5678",
+                "https://vintly.co.kr/images/vintage-request-proof/p.jpg",
                 true,
                 now,
                 status,

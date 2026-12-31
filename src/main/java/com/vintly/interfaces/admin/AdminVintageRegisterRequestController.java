@@ -60,11 +60,13 @@ public class AdminVintageRegisterRequestController {
 
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id, Model model) {
-        VintageRegisterRequestInfo.AdminSummary request = requestFacade.getRequestDetail(id);
+        AdminVintageRegisterRequestFacade.AdminRequestDetail detail = requestFacade.getRequestDetail(id);
+        VintageRegisterRequestInfo.AdminSummary request = detail.request();
 
         model.addAttribute("activeMenu", "vintageRequests");
         model.addAttribute("pageTitle", "매장 등록 요청 #" + id);
         model.addAttribute("req", request);
+        model.addAttribute("images", detail.images());
         model.addAttribute("instagramUrl", resolveInstagramUrl(request.instagram()));
         return "admin/vintage-requests/detail";
     }

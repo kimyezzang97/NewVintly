@@ -6,7 +6,7 @@
 
 ## 1. 배포 전 반드시 할 것
 
-**`db/migration/2027-01-01_vintage_register_request_table.sql`을 먼저 실행한다.**
+**`db/migration/2027-01-01_vintage_register_request_table.sql` 및 `db/migration/2027-01-01_vintage_register_request_images.sql`을 먼저 실행한다.**
 
 - PRD는 `jpa.hibernate.ddl-auto=validate`이므로 테이블이 없으면 기동이 실패한다.
 - DEV에서도 Hibernate `ddl-auto: update`가 MariaDB `ENUM`/`CHECK` 제약을 자동 생성하지 않도록 마이그레이션 SQL로 `VARCHAR(20)` 컬럼을 먼저 생성한다 (`docs/design/report.md` 동일 규칙).
@@ -40,6 +40,15 @@ vintage_register_request
   privacy_agreed_at  DATETIME(6) NOT NULL
   status             VARCHAR(20) NOT NULL -- PENDING | APPROVED | REJECTED
   admin_memo         VARCHAR(500) NULL
+  ownership_proof_img_path VARCHAR(500) NULL -- 대표 소유 확인 사진 (선택 1장)
+  created_at         DATETIME(6) NOT NULL
+  updated_at         DATETIME(6) NOT NULL
+
+vintage_register_request_img
+  request_img_id     PK (AUTO_INCREMENT)
+  request_id         BIGINT NOT NULL      -- 논리 참조 (물리 FK 없음)
+  img_path           VARCHAR(500) NOT NULL
+  sort_order         INT NOT NULL
   created_at         DATETIME(6) NOT NULL
   updated_at         DATETIME(6) NOT NULL
 ```
