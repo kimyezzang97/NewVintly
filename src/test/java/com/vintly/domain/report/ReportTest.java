@@ -59,8 +59,8 @@ class ReportTest {
     }
 
     @Test
-    @DisplayName("신고 대상 종류는 게시글·게시판댓글·매장댓글 세 가지다.")
-    void targetTypeCoversThreeContents() {
+    @DisplayName("신고 대상 종류는 게시글·게시판댓글·매장댓글·피드·피드댓글 다섯 가지다.")
+    void targetTypeCoversAllContents() {
         // given
 
         // when
@@ -68,7 +68,11 @@ class ReportTest {
 
         // then
         Assertions.assertThat(types).containsExactlyInAnyOrder(
-                ReportTargetType.BOARD, ReportTargetType.BOARD_COMMENT, ReportTargetType.VINTAGE_COMMENT);
+                ReportTargetType.BOARD,
+                ReportTargetType.BOARD_COMMENT,
+                ReportTargetType.VINTAGE_COMMENT,
+                ReportTargetType.FEED,
+                ReportTargetType.FEED_COMMENT);
     }
 
     @Test
