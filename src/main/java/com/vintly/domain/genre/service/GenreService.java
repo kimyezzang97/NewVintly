@@ -26,6 +26,7 @@ import java.util.Set;
 public class GenreService {
 
     public static final String VINTAGE_LIST_CACHE = "vintages_v2";
+    public static final int MAX_GENRES_PER_SHOP = 3;
 
     private final GenreRepository genreRepository;
 
@@ -145,6 +146,9 @@ public class GenreService {
         }
         if (uniqueIds.isEmpty()) {
             return List.of();
+        }
+        if (uniqueIds.size() > MAX_GENRES_PER_SHOP) {
+            throw new IllegalArgumentException("장르는 최대 " + MAX_GENRES_PER_SHOP + "개까지 선택할 수 있습니다.");
         }
         return genreRepository.findAllByIdsOrdered(uniqueIds).stream()
                 .filter(Objects::nonNull)

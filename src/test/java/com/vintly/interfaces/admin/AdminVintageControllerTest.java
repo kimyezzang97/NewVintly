@@ -304,6 +304,34 @@ class AdminVintageControllerTest {
     }
 
     @Test
+    @DisplayName("매장 등록 시 장르를 4개 이상 선택하면 검증 오류와 함께 폼 화면을 다시 렌더링한다.")
+    @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
+    void createVintage_withOverThreeGenres_returnsFormWithValidationError() throws Exception {
+        MockMultipartFile image = new MockMultipartFile("images", "shop.jpg", "image/jpeg", new byte[]{1, 2, 3});
+        given(genreService.findAllGenres()).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(2L, "워크웨어", 2),
+                new GenreInfo.Item(3L, "밀리터리", 3),
+                new GenreInfo.Item(4L, "아웃도어", 4)
+        ));
+
+        mockMvc.perform(multipart("/admin/vintages")
+                        .file(image)
+                        .param("name", "장르 초과 매장")
+                        .param("state", "서울특별시")
+                        .param("district", "성동구")
+                        .param("detailAddr", "연무장길 10")
+                        .param("lat", "37.544500")
+                        .param("lon", "127.056000")
+                        .param("genreIds", "1", "2", "3", "4")
+                        .with(csrf()))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("장르는 최대 3개까지 선택할 수 있습니다.")));
+
+        verify(vintageFacade, never()).createVintage(any());
+    }
+
+    @Test
     @DisplayName("매장 수정 폼은 기존 매장 정보와 기존 이미지 목록(대표 뱃지 포함)을 렌더링한다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void editForm_loadsExistingVintageAndImages() throws Exception {

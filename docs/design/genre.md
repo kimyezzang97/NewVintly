@@ -26,8 +26,8 @@ SQL 마이그레이션: [`db/migration/2027-01-01_genre_tables.sql`](../../db/mi
 - `GET /api/v1/genres` (비로그인 허용): 전체 장르 목록 (`[{ genreId, name, sortOrder }]`)을 `sortOrder ASC, genreId ASC` 순으로 반환.
 - `GET /api/v1/vintages`, `GET /api/v1/vintages/search`: 각 매장 항목에 `genres: [{ genreId, name, sortOrder }]` 포함 (N+1 방지를 위해 IN 절 배치 조회).
 - `GET /api/v1/vintages/{vintageId}`: 매장 상세 응답에 `genres` 포함.
-- `POST /api/v1/vintages`, `PUT /api/v1/vintages/{vintageId}`: 선택 파라미터 `genreIds` (다중 값) 지원. 수정 시 `genreIds == null`이면 기존 장르 유지, 빈 리스트면 전체 해제.
-- `POST /api/v1/vintage-requests`: 선택 멀티파트 파라미터 `genreIds` 지원. 요청 생성 시 `vintage_register_request_genre`에 저장.
+- `POST /api/v1/vintages`, `PUT /api/v1/vintages/{vintageId}`: 선택 파라미터 `genreIds` (최대 3개) 지원. 수정 시 `genreIds == null`이면 기존 장르 유지, 빈 리스트면 전체 해제.
+- `POST /api/v1/vintage-requests`: 선택 멀티파트 파라미터 `genreIds` (최대 3개) 지원. 요청 생성 시 `vintage_register_request_genre`에 저장.
 
 ## 4. 캐시 정책
 - `VintageService.getVintageList()`의 Redis 캐시 키를 `vintages_v2`로 버전 업하여 기존 캐시(장르 필드 없음)와의 역직렬화 충돌을 방지한다.

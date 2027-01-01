@@ -49,6 +49,7 @@ public class AdminVintageForm {
     @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
     private String instagram;
 
+    @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
     private List<Long> genreIds = new ArrayList<>();
 
     private List<Long> remainImgIdList = new ArrayList<>();

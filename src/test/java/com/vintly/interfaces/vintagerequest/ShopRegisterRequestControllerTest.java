@@ -170,6 +170,19 @@ class ShopRegisterRequestControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value(400));
 
+        mockMvc.perform(multipart("/api/v1/vintage-requests")
+                        .file(shopImg)
+                        .header("access", token)
+                        .param("shopName", "라이저버브")
+                        .param("address", "서울 마포구")
+                        .param("ownerName", "홍길동")
+                        .param("contact", "010-1234-5678")
+                        .param("privacyAgreed", "true")
+                        .param("genreIds", "1", "2", "3", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value(400));
+
         verify(requestService, never()).create(anyLong(), anyString(), anyString(), any(), anyString(), anyString(), anyBoolean(), any(), any(), any());
     }
 }

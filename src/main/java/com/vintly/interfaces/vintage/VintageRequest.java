@@ -49,7 +49,8 @@ public class VintageRequest {
             @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
             String instagram,
 
-            @Schema(description = "장르 ID 목록 (선택, 다중 선택 가능)")
+            @Schema(description = "장르 ID 목록 (선택, 최대 3개)")
+            @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
             List<Long> genreIds
         ){
             public CreateVintage(
@@ -106,7 +107,8 @@ public class VintageRequest {
                 @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
                 String instagram,
 
-                @Schema(description = "장르 ID 목록 (선택, null이면 기존 유지, 빈 목록 전달 시 전체 해제)")
+                @Schema(description = "장르 ID 목록 (선택, 최대 3개, null이면 기존 유지, 빈 목록 전달 시 전체 해제)")
+                @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
                 List<Long> genreIds
         ){
             public UpdateVintage(

@@ -112,6 +112,18 @@ class GenreServiceTest {
         verify(genreRepository, never()).saveVintageGenres(List.of());
     }
 
+    @Test
+    @DisplayName("매장 장르는 중복 제외 최대 3개까지만 선택 가능하며 4개 이상이면 예외를 던진다.")
+    void replaceVintageGenres_rejectsMoreThanThreeGenres() {
+        Vintage vintage = Vintage.create("테스트 매장", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.56"), new BigDecimal("126.92"), 10L);
+        ReflectionTestUtils.setField(vintage, "vintageId", 10L);
+
+        assertThatThrownBy(() -> genreService.replaceVintageGenres(vintage, List.of(1L, 2L, 3L, 4L)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("최대 3개");
+    }
+
     private Genre genre(Long id, String name, int sortOrder) {
         Genre g = Genre.create(name, sortOrder);
         ReflectionTestUtils.setField(g, "genreId", id);
