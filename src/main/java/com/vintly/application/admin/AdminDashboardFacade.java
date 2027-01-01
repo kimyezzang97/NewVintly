@@ -1,6 +1,8 @@
 package com.vintly.application.admin;
 
 import com.vintly.domain.board.repo.BoardRepository;
+import com.vintly.domain.inquiry.InquiryStatus;
+import com.vintly.domain.inquiry.repo.InquiryRepository;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.report.ReportStatus;
 import com.vintly.domain.report.dto.ReportInfo;
@@ -24,6 +26,7 @@ public class AdminDashboardFacade {
 
     private final VintageRepository vintageRepository;
     private final VintageRegisterRequestRepository vintageRegisterRequestRepository;
+    private final InquiryRepository inquiryRepository;
     private final ReportRepository reportRepository;
     private final MemberRepository memberRepository;
     private final BoardRepository boardRepository;
@@ -34,6 +37,8 @@ public class AdminDashboardFacade {
         long vintageCount = vintageRepository.count();
         long pendingShopRequestCount = vintageRegisterRequestRepository
                 .countByStatus(VintageRegisterRequestStatus.PENDING);
+        long unansweredInquiryCount = inquiryRepository.countByStatus(InquiryStatus.PENDING)
+                + inquiryRepository.countByStatus(InquiryStatus.IN_PROGRESS);
         long pendingReportCount = reportRepository.countByStatus(ReportStatus.PENDING);
         long memberCount = memberRepository.countAll();
         long boardCount = boardRepository.count();
@@ -49,6 +54,7 @@ public class AdminDashboardFacade {
                 boardCount,
                 youtubeCount,
                 pendingShopRequestCount,
+                unansweredInquiryCount,
                 recentPendingReports
         );
     }
@@ -60,6 +66,7 @@ public class AdminDashboardFacade {
             long boardCount,
             long youtubeCount,
             long pendingShopRequestCount,
+            long unansweredInquiryCount,
             List<ReportInfo.AdminSummary> recentPendingReports
     ) {
         public DashboardStats(
@@ -68,9 +75,23 @@ public class AdminDashboardFacade {
                 long memberCount,
                 long boardCount,
                 long youtubeCount,
+                long pendingShopRequestCount,
                 List<ReportInfo.AdminSummary> recentPendingReports
         ) {
-            this(vintageCount, pendingReportCount, memberCount, boardCount, youtubeCount, 0L, recentPendingReports);
+            this(vintageCount, pendingReportCount, memberCount, boardCount, youtubeCount,
+                    pendingShopRequestCount, 0L, recentPendingReports);
+        }
+
+        public DashboardStats(
+                long vintageCount,
+                long pendingReportCount,
+                long memberCount,
+                long boardCount,
+                long youtubeCount,
+                List<ReportInfo.AdminSummary> recentPendingReports
+        ) {
+            this(vintageCount, pendingReportCount, memberCount, boardCount, youtubeCount,
+                    0L, 0L, recentPendingReports);
         }
     }
 }

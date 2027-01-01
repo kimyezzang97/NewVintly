@@ -52,6 +52,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'inquiries'} ? ' active'" th:href="@{/admin/inquiries}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>문의 · 요청</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" th:classappend="${activeMenu == 'genres'} ? ' active'" th:href="@{/admin/genres}">
                         <i class="bi bi-tags"></i>
                         <span>장르 관리</span>
