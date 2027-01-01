@@ -29,6 +29,7 @@ public class BoardCommentQueryDslRepository {
                         boardComment.parentId,
                         member.memberId,
                         boardComment.authorNickname,
+                        member.profileImgPath,
                         boardComment.content,
                         boardComment.createdAt,
                         boardComment.createdAt.ne(boardComment.updatedAt)

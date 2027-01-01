@@ -98,6 +98,9 @@ public class VintageInfo {
             // 댓글 작성자 닉네임
             String nickname,
 
+            // 댓글 작성자 프로필 이미지 URL (미등록 시 null)
+            String profileImgPath,
+
             // 댓글 내용
             String content,
 
@@ -106,7 +109,19 @@ public class VintageInfo {
 
             // 수정 여부
             boolean edited
-    ) {}
+    ) {
+        public Comment(
+                Long commentId,
+                Long parentCommentId,
+                Long memberId,
+                String nickname,
+                String content,
+                LocalDateTime createdAt,
+                boolean edited
+        ) {
+            this(commentId, parentCommentId, memberId, nickname, null, content, createdAt, edited);
+        }
+    }
 
     public record Image(
             // 이미지 ID

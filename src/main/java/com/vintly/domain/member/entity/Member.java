@@ -69,6 +69,10 @@ public class Member extends BaseEntity {
     @Column(name = "kakao_id", length = 64)
     private String kakaoId;
 
+    @Comment("프로필 이미지 URL (선택)")
+    @Column(name = "profile_img_path", length = 500)
+    private String profileImgPath;
+
     // 기존 일반 회원 생성자 (기존 호출부 및 테스트 호환 유지)
     public Member(Long memberId, String email, String password, String nickname,
                   String emailCode, String role, Use useStatus,
@@ -134,6 +138,18 @@ public class Member extends BaseEntity {
 
     public void changePassword(String encodedPassword) {
         this.password = encodedPassword;
+    }
+
+    public void updateProfileImgPath(String profileImgPath) {
+        if (profileImgPath == null || profileImgPath.trim().isEmpty()) {
+            this.profileImgPath = null;
+            return;
+        }
+        this.profileImgPath = profileImgPath.trim();
+    }
+
+    public void clearProfileImgPath() {
+        this.profileImgPath = null;
     }
 
     public void vanMember(LocalDateTime deletedAt){

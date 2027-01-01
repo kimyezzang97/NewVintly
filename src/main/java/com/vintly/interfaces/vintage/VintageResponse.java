@@ -130,6 +130,9 @@ public class VintageResponse {
             @Schema(description = "댓글 작성자 닉네임")
             String nickname,
 
+            @Schema(description = "댓글 작성자 프로필 이미지 URL (미등록 시 null)")
+            String profileImgPath,
+
             @Schema(description = "댓글 내용")
             String content,
 
@@ -145,6 +148,7 @@ public class VintageResponse {
                     info.parentCommentId(),
                     info.memberId(),
                     info.nickname(),
+                    info.profileImgPath(),
                     info.content(),
                     info.createdAt(),
                     info.edited()

@@ -107,6 +107,11 @@ public class MemberService {
         return memberRepository.findByEmail(email);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Member> findById(Long memberId) {
+        return memberRepository.findById(memberId);
+    }
+
     // 닉네임 변경 (이메일로 트랜잭션 내부에서 영속 엔티티 조회)
     @Transactional(rollbackFor = Exception.class)
     public void updateNickname(String email, String nickname) {

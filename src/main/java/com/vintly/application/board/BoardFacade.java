@@ -70,11 +70,16 @@ public class BoardFacade {
         List<BoardInfo.Comment> comments = boardCommentService.findCommentsByBoardId(boardId, blockedIds);
 
         var likeStatus = boardLikeService.getStatusForMember(boardId, currentMemberId);
+        Long authorId = board.getMember() != null ? board.getMember().getMemberId() : null;
+        String authorProfileImgPath = authorId != null
+                ? memberService.findById(authorId).map(Member::getProfileImgPath).orElse(null)
+                : null;
 
         BoardInfo.BoardDetail detail = new BoardInfo.BoardDetail(
                 board.getBoardId(),
-                board.getMember() != null ? board.getMember().getMemberId() : null,
+                authorId,
                 board.getAuthorNickname(),
+                authorProfileImgPath,
                 board.getTitle(),
                 board.getContent(),
                 board.getViewCount() + 1,

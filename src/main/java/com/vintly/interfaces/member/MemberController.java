@@ -14,8 +14,10 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 @RestController
 @RequestMapping("/api/v1/members")
@@ -77,6 +79,20 @@ public class MemberController implements SwaggerMemberApi {
         memberFacade.changePassword(SecurityUtil.getCurrentEmail(), request.currentPassword(), request.newPassword());
         response.addHeader(HttpHeaders.SET_COOKIE, RefreshCookieUtil.expire().toString());
         return new ApiResponse<>(true, 200, "비밀번호가 변경되었습니다.", null);
+    }
+
+    // 프로필 사진 변경
+    @PatchMapping(value = "/me/profile-image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ApiResponse<MemberResponse.ProfileImage> updateProfileImage(@RequestPart("image") MultipartFile image) {
+        String profileImgPath = memberFacade.updateProfileImage(SecurityUtil.getCurrentEmail(), image);
+        return new ApiResponse<>(true, 200, "프로필 사진이 변경되었습니다.", new MemberResponse.ProfileImage(profileImgPath));
+    }
+
+    // 프로필 사진 삭제
+    @DeleteMapping("/me/profile-image")
+    public ApiResponse<MemberResponse.ProfileImage> deleteProfileImage() {
+        memberFacade.deleteProfileImage(SecurityUtil.getCurrentEmail());
+        return new ApiResponse<>(true, 200, "프로필 사진이 삭제되었습니다.", new MemberResponse.ProfileImage(null));
     }
 
     // 회원 탈퇴 (refresh 쿠키 만료 헤더 포함; 소셜 전용 계정은 password 생략 가능)

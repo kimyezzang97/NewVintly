@@ -19,7 +19,10 @@ public class MemberResponse {
             String role,
 
             @Schema(description = "가입 경로 (LOCAL, KAKAO)")
-            String authProvider
+            String authProvider,
+
+            @Schema(description = "프로필 이미지 URL (미등록 시 null)")
+            String profileImgPath
     ) {
         public static Me from(Member member) {
             return new Me(
@@ -27,8 +30,14 @@ public class MemberResponse {
                     member.getNickname(),
                     member.getEmail(),
                     member.getRole(),
-                    member.getAuthProvider().name()
+                    member.getAuthProvider().name(),
+                    member.getProfileImgPath()
             );
         }
     }
+
+    public record ProfileImage(
+            @Schema(description = "변경된 프로필 이미지 URL (삭제 시 null)")
+            String profileImgPath
+    ) {}
 }
