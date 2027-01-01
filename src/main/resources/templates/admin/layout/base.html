@@ -76,6 +76,12 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'feeds'} ? ' active'" th:href="@{/admin/feeds}">
+                        <i class="bi bi-images"></i>
+                        <span>피드 관리</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" th:classappend="${activeMenu == 'members'} ? ' active'" th:href="@{/admin/members}">
                         <i class="bi bi-people"></i>
                         <span>회원 관리</span>

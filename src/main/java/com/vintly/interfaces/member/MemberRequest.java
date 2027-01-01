@@ -5,6 +5,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 public class MemberRequest {
 
@@ -42,6 +43,12 @@ public class MemberRequest {
             @NotBlank(message = "새 비밀번호를 공백없이 입력해주세요.")
             @Pattern(regexp = PASSWORD_REGEX, message = PASSWORD_MESSAGE)
             String newPassword
+    ) {}
+
+    public record ChangeBio(
+            @Schema(description = "한 줄 소개 (최대 150자, 빈 문자열 전달 시 삭제)", example = "아메카지와 워크웨어를 좋아합니다.")
+            @Size(max = 150, message = "한 줄 소개는 150자 이하로 입력해주세요.")
+            String bio
     ) {}
 
     public record WithdrawMember(

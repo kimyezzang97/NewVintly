@@ -73,6 +73,10 @@ public class Member extends BaseEntity {
     @Column(name = "profile_img_path", length = 500)
     private String profileImgPath;
 
+    @Comment("회원 한 줄 소개 (선택)")
+    @Column(name = "bio", length = 150)
+    private String bio;
+
     // 기존 일반 회원 생성자 (기존 호출부 및 테스트 호환 유지)
     public Member(Long memberId, String email, String password, String nickname,
                   String emailCode, String role, Use useStatus,
@@ -150,6 +154,18 @@ public class Member extends BaseEntity {
 
     public void clearProfileImgPath() {
         this.profileImgPath = null;
+    }
+
+    public void updateBio(String bio) {
+        if (bio == null || bio.trim().isEmpty()) {
+            this.bio = null;
+            return;
+        }
+        String trimmed = bio.trim();
+        if (trimmed.length() > 150) {
+            throw new IllegalArgumentException("한 줄 소개는 150자 이하로 입력해주세요.");
+        }
+        this.bio = trimmed;
     }
 
     public void vanMember(LocalDateTime deletedAt){

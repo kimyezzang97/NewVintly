@@ -95,6 +95,13 @@ public class MemberController implements SwaggerMemberApi {
         return new ApiResponse<>(true, 200, "프로필 사진이 삭제되었습니다.", new MemberResponse.ProfileImage(null));
     }
 
+    // 한 줄 소개 변경
+    @PatchMapping("/me/bio")
+    public ApiResponse<MemberResponse.Bio> updateBio(@Valid @RequestBody MemberRequest.ChangeBio request) {
+        String updated = memberService.updateBio(SecurityUtil.getCurrentEmail(), request.bio());
+        return new ApiResponse<>(true, 200, "한 줄 소개가 저장되었습니다.", new MemberResponse.Bio(updated));
+    }
+
     // 회원 탈퇴 (refresh 쿠키 만료 헤더 포함; 소셜 전용 계정은 password 생략 가능)
     @DeleteMapping("/me")
     public ApiResponse<?> withdrawMember(@RequestBody(required = false) MemberRequest.WithdrawMember request, HttpServletResponse response) {

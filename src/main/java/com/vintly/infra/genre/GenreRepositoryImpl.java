@@ -5,6 +5,7 @@ import com.vintly.domain.genre.entity.Genre;
 import com.vintly.domain.genre.entity.VintageGenre;
 import com.vintly.domain.genre.entity.VintageRegisterRequestGenre;
 import com.vintly.domain.genre.repo.GenreRepository;
+import com.vintly.infra.feed.FeedGenreJpaRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +21,7 @@ public class GenreRepositoryImpl implements GenreRepository {
     private final GenreJpaRepository genreJpaRepository;
     private final VintageGenreJpaRepository vintageGenreJpaRepository;
     private final VintageRegisterRequestGenreJpaRepository requestGenreJpaRepository;
+    private final FeedGenreJpaRepository feedGenreJpaRepository;
     private final GenreQueryDslRepository queryDslRepository;
 
     @Override
@@ -62,6 +64,9 @@ public class GenreRepositoryImpl implements GenreRepository {
 
     @Override
     public void delete(Genre genre) {
+        if (genre != null && genre.getGenreId() != null) {
+            feedGenreJpaRepository.deleteAllByGenreId(genre.getGenreId());
+        }
         genreJpaRepository.delete(genre);
     }
 

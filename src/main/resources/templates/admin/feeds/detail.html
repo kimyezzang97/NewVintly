@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('피드 #' + ${feed.feedId})}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <a th:href="@{/admin/feeds}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>피드 목록으로
+            </a>
+            <form th:action="@{/admin/feeds/{id}/delete(id=${feed.feedId})}" method="post"
+                  onsubmit="return confirm('이 피드와 모든 이미지·댓글·좋아요를 영구 삭제하시겠습니까?');">
+                <button type="submit" class="btn btn-outline-danger btn-sm fw-semibold">
+                    <i class="bi bi-trash me-1"></i>피드 삭제
+                </button>
+            </form>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-body p-3 p-lg-4">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+                    <div>
+                        <span class="badge text-bg-light border text-muted me-1" th:text="'피드 #' + ${feed.feedId}">#1</span>
+                        <strong th:text="${feed.authorNickname}">작성자</strong>
+                        <span class="small text-muted ms-2"
+                              th:text="${feed.createdAt != null ? #temporals.format(feed.createdAt, 'yyyy-MM-dd HH:mm') : ''}"></span>
+                    </div>
+                    <div class="small text-muted">
+                        좋아요 <strong class="text-dark" th:text="${feed.likeCount}">0</strong> ·
+                        댓글 <strong class="text-dark" th:text="${feed.commentCount}">0</strong>
+                    </div>
+                </div>
+
+                <div class="mb-3 d-flex flex-wrap gap-1" th:if="${feed.vintage != null or !#lists.isEmpty(feed.genres)}">
+                    <a th:if="${feed.vintage != null}"
+                       th:href="@{/admin/vintages/{id}(id=${feed.vintage.vintageId})}"
+                       class="badge rounded-pill text-bg-success text-decoration-none">
+                        <i class="bi bi-geo-alt me-1"></i><span th:text="${feed.vintage.name}">매장명</span>
+                    </a>
+                    <span th:each="g : ${feed.genres}"
+                          class="badge rounded-pill text-bg-dark"
+                          th:text="${g.name}">아메카지</span>
+                </div>
+
+                <div class="p-3 bg-light rounded-2 small mb-3" style="white-space: pre-wrap; line-height: 1.7;"
+                     th:text="${feed.content}">피드 본문</div>
+
+                <div class="row g-2" th:if="${!#lists.isEmpty(feed.images)}">
+                    <div th:each="img : ${feed.images}" class="col-6 col-sm-4 col-md-3">
+                        <a th:href="${img.imgPath}" target="_blank" rel="noopener noreferrer"
+                           class="d-block rounded-2 overflow-hidden border bg-light">
+                            <img th:src="${img.imgPath}" alt="피드 이미지" class="w-100"
+                                 style="height: 180px; object-fit: cover;">
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white border-bottom px-3 px-lg-4 py-3">
+                <h2 class="h6 fw-bold mb-0">
+                    댓글 <span class="badge text-bg-secondary ms-1" th:text="${#lists.size(feed.comments)}">0</span>
+                </h2>
+            </div>
+            <div th:if="${#lists.isEmpty(feed.comments)}" class="card-body text-center text-muted small py-4">
+                등록된 댓글이 없습니다.
+            </div>
+            <ul th:if="${!#lists.isEmpty(feed.comments)}" class="list-group list-group-flush">
+                <li th:each="c : ${feed.comments}" class="list-group-item px-3 px-lg-4 py-3 d-flex justify-content-between align-items-start gap-2">
+                    <div class="min-w-0">
+                        <div class="small">
+                            <span th:if="${c.parentCommentId != null and c.parentCommentId > 0}" class="badge text-bg-light border me-1">답글</span>
+                            <strong th:text="${c.nickname}">닉네임</strong>
+                            <span class="text-muted ms-2"
+                                  th:text="${c.createdAt != null ? #temporals.format(c.createdAt, 'yyyy-MM-dd HH:mm') : ''}"></span>
+                        </div>
+                        <div class="small mt-1" style="white-space: pre-wrap;" th:text="${c.content}">댓글</div>
+                    </div>
+                    <form th:action="@{/admin/feeds/{id}/comments/{cid}/delete(id=${feed.feedId},cid=${c.commentId})}"
+                          method="post"
+                          onsubmit="return confirm('이 댓글을 삭제하시겠습니까?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm flex-shrink-0">삭제</button>
+                    </form>
+                </li>
+            </ul>
+        </div>
+    </section>
+</div>
+</body>
+</html>

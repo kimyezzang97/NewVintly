@@ -1,10 +1,14 @@
 package com.vintly.application.admin;
 
 import com.vintly.application.board.BoardFacade;
+import com.vintly.application.feed.FeedFacade;
 import com.vintly.domain.board.entity.Board;
 import com.vintly.domain.board.entity.BoardComment;
 import com.vintly.domain.board.service.BoardCommentService;
 import com.vintly.domain.board.service.BoardService;
+import com.vintly.domain.feed.entity.Feed;
+import com.vintly.domain.feed.entity.FeedComment;
+import com.vintly.domain.feed.repo.FeedRepository;
 import com.vintly.domain.report.ReportStatus;
 import com.vintly.domain.report.ReportTargetType;
 import com.vintly.domain.report.dto.ReportInfo;
@@ -16,7 +20,7 @@ import com.vintly.interfaces.board.BoardCommentException;
 import com.vintly.interfaces.board.BoardException;
 import com.vintly.interfaces.vintagecomment.VintageCommentException;
 import jakarta.persistence.EntityNotFoundException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Component;
@@ -25,7 +29,6 @@ import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDateTime;
 
 @Component
-@RequiredArgsConstructor
 public class AdminReportFacade {
 
     private final ReportRepository reportRepository;
@@ -33,6 +36,37 @@ public class AdminReportFacade {
     private final BoardFacade boardFacade;
     private final BoardCommentService boardCommentService;
     private final VintageCommentService vintageCommentService;
+    private final FeedRepository feedRepository;
+    private final FeedFacade feedFacade;
+
+    @Autowired
+    public AdminReportFacade(
+            ReportRepository reportRepository,
+            BoardService boardService,
+            BoardFacade boardFacade,
+            BoardCommentService boardCommentService,
+            VintageCommentService vintageCommentService,
+            FeedRepository feedRepository,
+            FeedFacade feedFacade
+    ) {
+        this.reportRepository = reportRepository;
+        this.boardService = boardService;
+        this.boardFacade = boardFacade;
+        this.boardCommentService = boardCommentService;
+        this.vintageCommentService = vintageCommentService;
+        this.feedRepository = feedRepository;
+        this.feedFacade = feedFacade;
+    }
+
+    public AdminReportFacade(
+            ReportRepository reportRepository,
+            BoardService boardService,
+            BoardFacade boardFacade,
+            BoardCommentService boardCommentService,
+            VintageCommentService vintageCommentService
+    ) {
+        this(reportRepository, boardService, boardFacade, boardCommentService, vintageCommentService, null, null);
+    }
 
     @Transactional(readOnly = true)
     public Page<ReportInfo.AdminSummary> getReportPage(
@@ -113,6 +147,24 @@ public class AdminReportFacade {
                     // 이미 삭제된 댓글이면 신고 승인만 유지한다
                 }
             }
+            case FEED -> {
+                try {
+                    if (feedFacade != null) {
+                        feedFacade.deleteFeedByAdmin(targetId);
+                    }
+                } catch (EntityNotFoundException ignored) {
+                    // 이미 삭제된 피드면 신고 승인만 유지한다
+                }
+            }
+            case FEED_COMMENT -> {
+                try {
+                    if (feedFacade != null) {
+                        feedFacade.deleteCommentByAdmin(targetId);
+                    }
+                } catch (EntityNotFoundException ignored) {
+                    // 이미 삭제된 피드 댓글이면 신고 승인만 유지한다
+                }
+            }
         }
     }
 
@@ -127,7 +179,49 @@ public class AdminReportFacade {
             case VINTAGE_COMMENT -> vintageCommentService.findById(targetId)
                     .map(this::fromVintageComment)
                     .orElseGet(() -> TargetPreview.deleted(targetType));
+            case FEED -> feedRepository != null
+                    ? feedRepository.findById(targetId)
+                        .map(this::fromFeed)
+                        .orElseGet(() -> TargetPreview.deleted(targetType))
+                    : TargetPreview.deleted(targetType);
+            case FEED_COMMENT -> feedRepository != null
+                    ? feedRepository.findCommentById(targetId)
+                        .map(this::fromFeedComment)
+                        .orElseGet(() -> TargetPreview.deleted(targetType))
+                    : TargetPreview.deleted(targetType);
         };
+    }
+
+    private TargetPreview fromFeed(Feed feed) {
+        return new TargetPreview(
+                true,
+                ReportTargetType.FEED.getDescription(),
+                feed.getAuthorNickname(),
+                "피드 #" + feed.getFeedId(),
+                feed.getContent(),
+                feed.getCreatedAt(),
+                "/admin/feeds/" + feed.getFeedId()
+        );
+    }
+
+    private TargetPreview fromFeedComment(FeedComment comment) {
+        Long feedId = null;
+        try {
+            feedId = comment.getFeed() != null ? comment.getFeed().getFeedId() : null;
+        } catch (EntityNotFoundException ignored) {
+            feedId = null;
+        }
+        String contextTitle = feedId != null ? "피드 #" + feedId + "의 댓글" : "피드 댓글";
+        String adminLink = feedId != null ? "/admin/feeds/" + feedId : null;
+        return new TargetPreview(
+                true,
+                ReportTargetType.FEED_COMMENT.getDescription(),
+                comment.getAuthorNickname(),
+                contextTitle,
+                comment.getContent(),
+                comment.getCreatedAt(),
+                adminLink
+        );
     }
 
     private TargetPreview fromBoard(Board board) {
