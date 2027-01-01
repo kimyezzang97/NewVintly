@@ -24,11 +24,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
+import java.net.URI;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 @Controller
 @RequestMapping("/admin/vintages")
@@ -36,6 +40,11 @@ public class AdminVintageController {
 
     private static final int MAX_IMAGE_COUNT = 10;
     private static final int PAGE_SIZE = 15;
+    private static final Set<String> INSTAGRAM_HOSTS = Set.of(
+            "instagram.com", "www.instagram.com", "m.instagram.com", "instagr.am", "www.instagr.am"
+    );
+    private static final Pattern INSTAGRAM_HANDLE_PATTERN =
+            Pattern.compile("^(?!\\.)(?!.*\\.\\.)[A-Za-z0-9._]{1,64}(?<!\\.)$");
 
     private final VintageService vintageService;
     private final VintageImgService vintageImgService;
@@ -108,6 +117,7 @@ public class AdminVintageController {
         model.addAttribute("activeMenu", "vintages");
         model.addAttribute("pageTitle", vintage.getName());
         model.addAttribute("vintage", vintage);
+        model.addAttribute("instagramUrl", resolveInstagramUrl(vintage.getInstagram()));
         model.addAttribute("images", images);
         model.addAttribute("primaryImage", primaryImage);
         model.addAttribute("likeCount", likeCount);
@@ -135,8 +145,23 @@ public class AdminVintageController {
     }
 
     @GetMapping("/new")
-    public String createForm(Model model) {
-        populateFormModel(model, new AdminVintageForm(), false, null, List.of(), null);
+    public String createForm(
+            @RequestParam(required = false) String name,
+            @RequestParam(required = false) String instagram,
+            @RequestParam(required = false) String requestedAddress,
+            Model model
+    ) {
+        AdminVintageForm form = new AdminVintageForm();
+        if (name != null && !name.isBlank()) {
+            form.setName(name.trim());
+        }
+        if (instagram != null && !instagram.isBlank()) {
+            form.setInstagram(instagram.trim());
+        }
+        if (requestedAddress != null && !requestedAddress.isBlank()) {
+            model.addAttribute("requestedAddress", requestedAddress.trim());
+        }
+        populateFormModel(model, form, false, null, List.of(), null);
         return "admin/vintages/form";
     }
 
@@ -284,6 +309,38 @@ public class AdminVintageController {
             }
         }
         return threads;
+    }
+
+    private String resolveInstagramUrl(String raw) {
+        String normalized = Vintage.normalizeInstagram(raw);
+        if (normalized == null) {
+            return null;
+        }
+        String lower = normalized.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("http://") || lower.startsWith("https://")
+                || lower.startsWith("instagram.com/") || lower.startsWith("www.instagram.com/")
+                || lower.startsWith("m.instagram.com/") || lower.startsWith("instagr.am/")) {
+            String candidate = (lower.startsWith("http://") || lower.startsWith("https://"))
+                    ? normalized
+                    : "https://" + normalized;
+            try {
+                URI uri = URI.create(candidate);
+                String host = uri.getHost() != null ? uri.getHost().toLowerCase(Locale.ROOT) : "";
+                String path = uri.getPath() != null ? uri.getPath().trim() : "";
+                if (INSTAGRAM_HOSTS.contains(host) && !path.isEmpty() && !path.equals("/")) {
+                    return "https://www.instagram.com" + path;
+                }
+            } catch (IllegalArgumentException ignored) {
+                return null;
+            }
+            return null;
+        }
+
+        String handle = normalized.replaceFirst("^@+", "");
+        if (INSTAGRAM_HANDLE_PATTERN.matcher(handle).matches()) {
+            return "https://www.instagram.com/" + handle + "/";
+        }
+        return null;
     }
 
     public record CommentThread(

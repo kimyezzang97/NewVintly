@@ -81,10 +81,34 @@ class VintageFacadeTest {
         // Assert
         assertThat(response.vintageId()).isEqualTo(1L);
         assertThat(response.name()).isEqualTo("기존 매장");
+        assertThat(response.instagram()).isNull();
         assertThat(response.likeCount()).isEqualTo(5);
         assertThat(response.liked()).isFalse();
         verify(memberService, never()).findByEmail(any());
         verify(memberBlockService, never()).findBlockedIds(any());
+    }
+
+    @Test
+    @DisplayName("빈티지 매장 상세 조회 시 등록된 인스타그램 정보가 함께 반환된다.")
+    void getVintage_returnsInstagramWhenPresent() {
+        // Arrange
+        SecurityContextHolder.clearContext();
+        Vintage vintage = Vintage.create(
+                "밀리언아카이브", "서울", "성동구", "성수이로 152 2층",
+                new BigDecimal("37.544500"), new BigDecimal("127.056000"),
+                100L, "  @millionarchive  "
+        );
+        ReflectionTestUtils.setField(vintage, "vintageId", 1L);
+        given(vintageService.findBasicInfoById(1L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgListByVintageId(1L)).willReturn(List.of());
+        given(vintageLikeService.countLikesByVintageId(1L)).willReturn(0);
+        given(vintageCommentService.findCommentsByVintageId(1L, List.of())).willReturn(List.of());
+
+        // Act
+        VintageResponse.Vintage response = vintageFacade.getVintage(1L);
+
+        // Assert
+        assertThat(response.instagram()).isEqualTo("@millionarchive");
     }
 
     @Test
@@ -182,6 +206,40 @@ class VintageFacadeTest {
         assertThat(vintage.getVintageImageId()).isEqualTo(100L);
         verify(imgService, never()).uploadImgList(any(), any());
         verify(imgService, never()).deleteImgList(anyList());
+    }
+
+    @Test
+    @DisplayName("빈티지 수정 시 instagram이 null이면 기존 값을 유지하고, 값이 있으면 수정, 빈 문자열이면 null로 초기화한다.")
+    void updateVintage_updatesAndClearsInstagram() {
+        // Arrange
+        Vintage vintage = Vintage.create(
+                "기존 매장", "서울특별시", "마포구", "연남동 1-1",
+                new BigDecimal("37.566500"), new BigDecimal("126.978000"),
+                100L, "@old_insta"
+        );
+        ReflectionTestUtils.setField(vintage, "vintageId", 1L);
+        VintageImg img1 = vintageImg(100L, vintage, "https://vintly.co.kr/images/vintage/1.jpg");
+
+        TransactionSynchronizationManager.initSynchronization();
+        given(vintageService.findBasicInfoById(1L)).willReturn(Optional.of(vintage));
+        given(vintageImgService.findImgEntityListByVintage(vintage)).willReturn(List.of(img1));
+
+        // 1) null 전달 -> 기존 값 유지
+        vintageFacade.updateVintage(1L, new VintageRequest.UpdateVintage(
+                null, null, null, null, null, null, List.of(100L), null, null, null));
+        assertThat(vintage.getInstagram()).isEqualTo("@old_insta");
+
+        // 2) 새 값 전달 -> trim 후 반영
+        vintageFacade.updateVintage(1L, new VintageRequest.UpdateVintage(
+                null, null, null, null, null, null, List.of(100L), null, null, "  @new_insta  "));
+        assertThat(vintage.getInstagram()).isEqualTo("@new_insta");
+
+        // 3) 빈 문자열 전달 -> 미등록(null)으로 초기화
+        vintageFacade.updateVintage(1L, new VintageRequest.UpdateVintage(
+                null, null, null, null, null, null, List.of(100L), null, null, "   "));
+        assertThat(vintage.getInstagram()).isNull();
+
+        triggerAfterCommit();
     }
 
     @Test

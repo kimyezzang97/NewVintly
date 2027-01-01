@@ -43,8 +43,19 @@ public class VintageRequest {
 
             @NotNull(message = "이미지는 필수입니다.")
             @Size(min = 1, max = 10, message = "이미지는 1장 이상 10장 이하만 업로드 가능합니다.")
-            List<MultipartFile> images
-        ){}
+            List<MultipartFile> images,
+
+            @Schema(description = "인스타그램 계정 또는 URL (선택)")
+            @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
+            String instagram
+        ){
+            public CreateVintage(
+                    String name, String state, String district, String detailAddr,
+                    BigDecimal lat, BigDecimal lon, List<MultipartFile> images
+            ) {
+                this(name, state, district, detailAddr, lat, lon, images, null);
+            }
+        }
 
         // 빈티지 매장 수정
         public record UpdateVintage(
@@ -79,13 +90,25 @@ public class VintageRequest {
                 List<MultipartFile> imgList,
 
                 @Schema(description = "직접 지정할 대표 이미지 ID (선택)")
-                Long thumbnailImgId
+                Long thumbnailImgId,
+
+                @Schema(description = "인스타그램 계정 또는 URL (선택, 빈 문자열 전달 시 삭제)")
+                @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
+                String instagram
         ){
             public UpdateVintage(
                     String name, String state, String district, String detailAddr,
                     BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList
             ) {
-                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, null);
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, null, null);
+            }
+
+            public UpdateVintage(
+                    String name, String state, String district, String detailAddr,
+                    BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList,
+                    Long thumbnailImgId
+            ) {
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, thumbnailImgId, null);
             }
 
             public List<Long> remainImageIdList() {

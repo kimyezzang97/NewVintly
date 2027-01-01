@@ -131,6 +131,7 @@ public class VintageFacade {
                 vintage.getDetailAddr(),
                 vintage.getLat(),
                 vintage.getLon(),
+                vintage.getInstagram(),
                 imgList,
                 likeCount,
                 liked,
@@ -153,14 +154,15 @@ public class VintageFacade {
         Vintage vintage = vintageService.findBasicInfoById(vintageId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 빈티지 매장을 찾을 수 없습니다."));
 
-        // 1. 기본 정보 수정 (null 필드는 기존 값 유지)
+        // 1. 기본 정보 수정 (null 필드는 기존 값 유지, instagram 빈 문자열은 삭제)
         vintage.updateInfo(
                 request.name(),
                 request.state(),
                 request.district(),
                 request.detailAddr(),
                 request.lat(),
-                request.lon()
+                request.lon(),
+                request.instagram()
         );
 
         updateVintageImg(vintage, request);
