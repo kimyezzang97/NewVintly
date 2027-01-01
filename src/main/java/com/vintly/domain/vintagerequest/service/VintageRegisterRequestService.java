@@ -1,5 +1,6 @@
 package com.vintly.domain.vintagerequest.service;
 
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.img.service.ImgService;
 import com.vintly.domain.img.service.ImgTransactionHelper;
 import com.vintly.domain.member.entity.Member;
@@ -26,6 +27,7 @@ public class VintageRegisterRequestService {
     private final VintageRegisterRequestRepository requestRepository;
     private final MemberRepository memberRepository;
     private final ImgService imgService;
+    private final GenreService genreService;
 
     @Transactional(rollbackFor = Exception.class)
     public Long create(
@@ -38,6 +40,23 @@ public class VintageRegisterRequestService {
             boolean privacyAgreed,
             List<MultipartFile> images,
             MultipartFile ownershipProofImage
+    ) {
+        return create(requesterId, shopName, address, instagram, ownerName, contact,
+                privacyAgreed, images, ownershipProofImage, null);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public Long create(
+            Long requesterId,
+            String shopName,
+            String address,
+            String instagram,
+            String ownerName,
+            String contact,
+            boolean privacyAgreed,
+            List<MultipartFile> images,
+            MultipartFile ownershipProofImage,
+            List<Long> genreIds
     ) {
         List<MultipartFile> shopFiles = filterNonEmpty(images);
         if (shopFiles.isEmpty()) {
@@ -81,6 +100,10 @@ public class VintageRegisterRequestService {
             imgEntities.add(VintageRegisterRequestImg.create(saved, uploadedShopUrls.get(i), i));
         }
         requestRepository.saveImages(imgEntities);
+
+        if (genreIds != null && !genreIds.isEmpty()) {
+            genreService.saveRequestGenres(saved, genreIds);
+        }
 
         return saved.getRequestId();
     }

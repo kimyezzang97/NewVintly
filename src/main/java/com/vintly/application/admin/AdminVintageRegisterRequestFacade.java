@@ -1,5 +1,7 @@
 package com.vintly.application.admin;
 
+import com.vintly.domain.genre.dto.GenreInfo;
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.vintagerequest.VintageRegisterRequestStatus;
 import com.vintly.domain.vintagerequest.dto.VintageRegisterRequestInfo;
 import com.vintly.domain.vintagerequest.entity.VintageRegisterRequest;
@@ -18,6 +20,7 @@ import java.util.List;
 public class AdminVintageRegisterRequestFacade {
 
     private final VintageRegisterRequestRepository requestRepository;
+    private final GenreService genreService;
 
     @Transactional(readOnly = true)
     public Page<VintageRegisterRequestInfo.AdminSummary> getRequestPage(
@@ -41,7 +44,8 @@ public class AdminVintageRegisterRequestFacade {
         VintageRegisterRequestInfo.AdminSummary summary = requestRepository.findAdminRequestById(requestId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 매장 등록 요청을 찾을 수 없습니다."));
         List<VintageRegisterRequestInfo.Image> images = requestRepository.findImagesByRequestId(requestId);
-        return new AdminRequestDetail(summary, images);
+        List<GenreInfo.Item> genres = genreService.findGenresByRequestId(requestId);
+        return new AdminRequestDetail(summary, images, genres);
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -67,6 +71,14 @@ public class AdminVintageRegisterRequestFacade {
 
     public record AdminRequestDetail(
             VintageRegisterRequestInfo.AdminSummary request,
-            List<VintageRegisterRequestInfo.Image> images
-    ) {}
+            List<VintageRegisterRequestInfo.Image> images,
+            List<GenreInfo.Item> genres
+    ) {
+        public AdminRequestDetail(
+                VintageRegisterRequestInfo.AdminSummary request,
+                List<VintageRegisterRequestInfo.Image> images
+        ) {
+            this(request, images, List.of());
+        }
+    }
 }

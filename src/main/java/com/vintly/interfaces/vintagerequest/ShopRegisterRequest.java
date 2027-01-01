@@ -47,6 +47,9 @@ public class ShopRegisterRequest {
             List<MultipartFile> images,
 
             @Schema(description = "대표 소유 확인 사진 (선택, 1장 — 사업자등록증·명함·매장 인증 사진 등)")
-            MultipartFile ownershipProofImage
+            MultipartFile ownershipProofImage,
+
+            @Schema(description = "매장 장르 ID 목록 (선택, 다중 선택 가능)")
+            List<Long> genreIds
     ) {}
 }

@@ -1,6 +1,8 @@
 package com.vintly.application.vintage;
 
 import com.vintly.domain.block.service.MemberBlockService;
+import com.vintly.domain.genre.dto.GenreInfo;
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.img.service.ImgService;
 import com.vintly.domain.img.service.ImgTransactionHelper;
 import com.vintly.domain.member.entity.Member;
@@ -52,13 +54,14 @@ public class VintageFacade {
     private final VintageImgService vintageImgService;
     private final VintageCommentService vintageCommentService;
     private final VintageService vintageService;
+    private final GenreService genreService;
     private final MemberService memberService;
     private final MemberBlockService memberBlockService;
 
 
 
     // 빈티지 매장 등록
-    @CacheEvict(cacheNames = "vintages", allEntries = true)
+    @CacheEvict(cacheNames = GenreService.VINTAGE_LIST_CACHE, allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public void createVintage(VintageRequest.CreateVintage createVintage) {
         List<MultipartFile> files = filterNonEmpty(createVintage.images());
@@ -76,6 +79,11 @@ public class VintageFacade {
 
             // Vintage 매장 생성 - 대표 이미지 ID는 저장 후 가져옴
             Vintage vintage = vintageService.createVintage(createVintage);
+
+            // 장르 매핑 저장 (선택)
+            if (createVintage.genreIds() != null && !createVintage.genreIds().isEmpty()) {
+                genreService.replaceVintageGenres(vintage, createVintage.genreIds());
+            }
 
             // 이미지 엔티티 생성
             List<VintageImg> vintageImgList = vintageImgService.saveImgList(imgUrls, vintage);
@@ -122,6 +130,9 @@ public class VintageFacade {
                 : List.of();
         List<VintageInfo.Comment> result  = vintageCommentService.findCommentsByVintageId(vintageId, blockedIds);
 
+        // 5-1. 장르 리스트 조회
+        List<GenreInfo.Item> genres = genreService.findGenresByVintageId(vintageId);
+
         // 6. 내부 전용 DTO → 응답용 DTO로 매핑 후 반환
         VintageInfo.VintageDetail detail = new VintageInfo.VintageDetail(
                 vintage.getVintageId(),
@@ -132,6 +143,7 @@ public class VintageFacade {
                 vintage.getLat(),
                 vintage.getLon(),
                 vintage.getInstagram(),
+                genres,
                 imgList,
                 likeCount,
                 liked,
@@ -148,7 +160,7 @@ public class VintageFacade {
     }
 
     // 빈티지 매장 수정
-    @CacheEvict(cacheNames = "vintages", allEntries = true)
+    @CacheEvict(cacheNames = GenreService.VINTAGE_LIST_CACHE, allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public void updateVintage(Long vintageId, VintageRequest.UpdateVintage request) {
         Vintage vintage = vintageService.findBasicInfoById(vintageId)
@@ -164,6 +176,10 @@ public class VintageFacade {
                 request.lon(),
                 request.instagram()
         );
+
+        if (request.genreIds() != null) {
+            genreService.replaceVintageGenres(vintage, request.genreIds());
+        }
 
         updateVintageImg(vintage, request);
     }
@@ -238,7 +254,7 @@ public class VintageFacade {
     }
 
     // 빈티지 매장 삭제
-    @CacheEvict(cacheNames = "vintages", allEntries = true)
+    @CacheEvict(cacheNames = GenreService.VINTAGE_LIST_CACHE, allEntries = true)
     @Transactional(rollbackFor = Exception.class)
     public void deleteVintage(Long vintageId) {
         // 1. 빈티지 조회
@@ -254,6 +270,7 @@ public class VintageFacade {
         // 3. DB 삭제 선행
         vintageCommentService.deleteAllCommentsByVintage(vintage);
         vintageLikeService.deleteAllLikesByVintage(vintage);
+        genreService.deleteAllByVintageId(vintageId);
         if (!vintageImgList.isEmpty()) {
             vintageImgService.deleteAll(vintageImgList);
         }

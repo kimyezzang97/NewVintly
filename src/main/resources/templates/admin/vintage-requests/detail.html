@@ -10,7 +10,7 @@
                 <i class="bi bi-arrow-left me-1"></i>요청 목록으로
             </a>
             <div class="d-flex align-items-center gap-2">
-                <a th:href="@{/admin/vintages/new(name=${req.shopName}, instagram=${req.instagram}, requestedAddress=${req.address})}"
+                <a th:href="@{/admin/vintages/new(name=${req.shopName}, instagram=${req.instagram}, requestedAddress=${req.address}, genreIds=${requestedGenreIds})}"
                    class="btn btn-success btn-sm px-3 fw-semibold">
                     <i class="bi bi-plus-circle me-1"></i>이 정보로 새 매장 등록
                 </a>
@@ -34,6 +34,15 @@
                         <dl class="row small mb-0">
                             <dt class="col-sm-3 text-muted fw-semibold">매장 주소</dt>
                             <dd class="col-sm-9 mb-3" th:text="${req.address}">서울 성동구 성수이로 152 2층</dd>
+
+                            <dt class="col-sm-3 text-muted fw-semibold">요청 장르</dt>
+                            <dd class="col-sm-9 mb-3">
+                                <span th:if="${genres != null and !#lists.isEmpty(genres)}"
+                                      th:each="g : ${genres}"
+                                      class="badge rounded-pill text-bg-dark me-1 mb-1"
+                                      th:text="${g.name}">아메카지</span>
+                                <span th:if="${genres == null or #lists.isEmpty(genres)}" class="text-muted">미선택</span>
+                            </dd>
 
                             <dt class="col-sm-3 text-muted fw-semibold">인스타그램</dt>
                             <dd class="col-sm-9 mb-3">

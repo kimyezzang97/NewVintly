@@ -1,6 +1,8 @@
 package com.vintly.interfaces.admin;
 
 import com.vintly.application.vintage.VintageFacade;
+import com.vintly.domain.genre.dto.GenreInfo;
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
@@ -68,6 +70,7 @@ class AdminVintageControllerTest {
     @MockitoBean private VintageImgService vintageImgService;
     @MockitoBean private VintageLikeService vintageLikeService;
     @MockitoBean private VintageCommentService vintageCommentService;
+    @MockitoBean private GenreService genreService;
     @MockitoBean private VintageFacade vintageFacade;
 
     @Test
@@ -114,7 +117,18 @@ class AdminVintageControllerTest {
                 new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg"),
                 new VintageInfo.Image(102L, "https://vintly.co.kr/images/vintage/2.jpg")
         ));
+        given(genreService.findAllGenres()).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
+        given(genreService.findGenresByVintageId(10L)).willReturn(List.of(
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
         given(vintageLikeService.countLikesByVintageId(10L)).willReturn(42);
+        given(genreService.findGenresByVintageId(10L)).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(5L, "스트리트", 5)
+        ));
         given(vintageCommentService.findCommentsByVintageId(10L, List.of())).willReturn(List.of(
                 new VintageInfo.Comment(201L, 0L, 5L, "빈티지러버", "옷 상태 너무 좋아요!",
                         LocalDateTime.of(2026, 12, 24, 15, 0), false),
@@ -127,6 +141,8 @@ class AdminVintageControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("연남 빈티지")))
+                .andExpect(content().string(containsString("아메카지")))
+                .andExpect(content().string(containsString("스트리트")))
                 .andExpect(content().string(containsString("@yeonnam_vintage")))
                 .andExpect(content().string(containsString("https://www.instagram.com/yeonnam_vintage/")))
                 .andExpect(content().string(containsString("42")))
@@ -175,14 +191,21 @@ class AdminVintageControllerTest {
     }
 
     @Test
-    @DisplayName("새 매장 등록 화면은 주소 검색 버튼과 카카오맵 키 설정을 포함해 렌더링된다.")
+    @DisplayName("새 매장 등록 화면은 주소 검색 버튼, 장르 선택 체크박스, 카카오맵 키 설정을 포함해 렌더링된다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void createForm_rendersAddressSearchAndCsrf() throws Exception {
+        given(genreService.findAllGenres()).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
+
         mockMvc.perform(get("/admin/vintages/new"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("주소 검색")))
                 .andExpect(content().string(containsString("name=\"instagram\"")))
+                .andExpect(content().string(containsString("name=\"genreIds\"")))
+                .andExpect(content().string(containsString("아메카지")))
                 .andExpect(content().string(containsString("t1.kakaocdn.net")))
                 .andExpect(content().string(not(containsString("t1.daumcdn.net"))))
                 .andExpect(content().string(containsString("test-kakao-key")))
@@ -190,17 +213,24 @@ class AdminVintageControllerTest {
     }
 
     @Test
-    @DisplayName("매장 등록 요청에서 넘어온 쿼리 파라미터로 매장명·인스타그램과 요청 주소 참고 배너가 미리 채워진다.")
+    @DisplayName("매장 등록 요청에서 넘어온 쿼리 파라미터로 매장명·인스타그램·장르와 요청 주소 참고 배너가 미리 채워진다.")
     @WithMockUser(username = "admin@vintly.co.kr", roles = "ADMIN")
     void createForm_prefillsFromShopRequestParams() throws Exception {
+        given(genreService.findAllGenres()).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
+
         mockMvc.perform(get("/admin/vintages/new")
                         .param("name", "밀리언아카이브")
                         .param("instagram", "@millionarchive")
-                        .param("requestedAddress", "서울 성동구 성수이로 152 2층"))
+                        .param("requestedAddress", "서울 성동구 성수이로 152 2층")
+                        .param("genreIds", "1"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("밀리언아카이브")))
                 .andExpect(content().string(containsString("@millionarchive")))
-                .andExpect(content().string(containsString("서울 성동구 성수이로 152 2층")));
+                .andExpect(content().string(containsString("서울 성동구 성수이로 152 2층")))
+                .andExpect(content().string(containsString("checked=\"checked\"")));
     }
 
     @Test
@@ -220,6 +250,7 @@ class AdminVintageControllerTest {
                         .param("lat", "37.544500")
                         .param("lon", "127.056000")
                         .param("instagram", "@seongsu_vintage")
+                        .param("genreIds", "1", "2")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/vintages"))
@@ -229,6 +260,7 @@ class AdminVintageControllerTest {
         verify(vintageFacade).createVintage(captor.capture());
         assertThat(captor.getValue().name()).isEqualTo("성수 빈티지");
         assertThat(captor.getValue().instagram()).isEqualTo("@seongsu_vintage");
+        assertThat(captor.getValue().genreIds()).containsExactly(1L, 2L);
         assertThat(captor.getValue().images()).hasSize(1);
     }
 
@@ -284,6 +316,13 @@ class AdminVintageControllerTest {
                 new VintageInfo.Image(101L, "https://vintly.co.kr/images/vintage/1.jpg"),
                 new VintageInfo.Image(102L, "https://vintly.co.kr/images/vintage/2.jpg")
         ));
+        given(genreService.findAllGenres()).willReturn(List.of(
+                new GenreInfo.Item(1L, "아메카지", 1),
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
+        given(genreService.findGenresByVintageId(10L)).willReturn(List.of(
+                new GenreInfo.Item(2L, "워크웨어", 2)
+        ));
 
         // Act & Assert
         mockMvc.perform(get("/admin/vintages/10/edit"))
@@ -329,6 +368,7 @@ class AdminVintageControllerTest {
                         .param("remainImgIdList", "102")
                         .param("thumbnailImgId", "102")
                         .param("instagram", "https://www.instagram.com/updated_shop/")
+                        .param("genreIds", "2")
                         .with(csrf()))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(redirectedUrl("/admin/vintages/10"))
@@ -340,6 +380,7 @@ class AdminVintageControllerTest {
         assertThat(captor.getValue().remainImgIdList()).containsExactly(102L);
         assertThat(captor.getValue().thumbnailImgId()).isEqualTo(102L);
         assertThat(captor.getValue().instagram()).isEqualTo("https://www.instagram.com/updated_shop/");
+        assertThat(captor.getValue().genreIds()).containsExactly(2L);
         assertThat(captor.getValue().imgList()).hasSize(1);
     }
 

@@ -131,6 +131,7 @@ public class SecurityConfig {
                                 .requestMatchers("/members/verify/**").permitAll()
                                 // 공개 조회 API (웹/SEO 비로그인 열람 허용, CUD 및 개인화 API는 인증 필수 유지)
                                 .requestMatchers(HttpMethod.GET,
+                                        "/api/v1/genres",
                                         "/api/v1/vintages",
                                         "/api/v1/vintages/search",
                                         "/api/v1/vintages/{id}",

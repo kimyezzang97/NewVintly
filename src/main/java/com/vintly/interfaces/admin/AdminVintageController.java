@@ -1,6 +1,8 @@
 package com.vintly.interfaces.admin;
 
 import com.vintly.application.vintage.VintageFacade;
+import com.vintly.domain.genre.dto.GenreInfo;
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.vintage.dto.VintageInfo;
 import com.vintly.domain.vintage.entity.Vintage;
 import com.vintly.domain.vintage.service.VintageService;
@@ -51,6 +53,7 @@ public class AdminVintageController {
     private final VintageLikeService vintageLikeService;
     private final VintageCommentService vintageCommentService;
     private final VintageFacade vintageFacade;
+    private final GenreService genreService;
     private final String kakaoMapJsKey;
 
     public AdminVintageController(
@@ -59,6 +62,7 @@ public class AdminVintageController {
             VintageLikeService vintageLikeService,
             VintageCommentService vintageCommentService,
             VintageFacade vintageFacade,
+            GenreService genreService,
             @Value("${kakao.map.js-key:}") String kakaoMapJsKey
     ) {
         this.vintageService = vintageService;
@@ -66,6 +70,7 @@ public class AdminVintageController {
         this.vintageLikeService = vintageLikeService;
         this.vintageCommentService = vintageCommentService;
         this.vintageFacade = vintageFacade;
+        this.genreService = genreService;
         this.kakaoMapJsKey = kakaoMapJsKey != null ? kakaoMapJsKey.trim() : "";
     }
 
@@ -117,6 +122,7 @@ public class AdminVintageController {
         model.addAttribute("activeMenu", "vintages");
         model.addAttribute("pageTitle", vintage.getName());
         model.addAttribute("vintage", vintage);
+        model.addAttribute("genres", genreService.findGenresByVintageId(id));
         model.addAttribute("instagramUrl", resolveInstagramUrl(vintage.getInstagram()));
         model.addAttribute("images", images);
         model.addAttribute("primaryImage", primaryImage);
@@ -149,6 +155,7 @@ public class AdminVintageController {
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String instagram,
             @RequestParam(required = false) String requestedAddress,
+            @RequestParam(required = false) List<Long> genreIds,
             Model model
     ) {
         AdminVintageForm form = new AdminVintageForm();
@@ -157,6 +164,9 @@ public class AdminVintageController {
         }
         if (instagram != null && !instagram.isBlank()) {
             form.setInstagram(instagram.trim());
+        }
+        if (genreIds != null && !genreIds.isEmpty()) {
+            form.setGenreIds(new ArrayList<>(genreIds));
         }
         if (requestedAddress != null && !requestedAddress.isBlank()) {
             model.addAttribute("requestedAddress", requestedAddress.trim());
@@ -205,7 +215,11 @@ public class AdminVintageController {
                 .map(VintageInfo.Image::vintageImgId)
                 .toList();
 
-        AdminVintageForm form = AdminVintageForm.from(vintage, existingIds);
+        List<Long> existingGenreIds = genreService.findGenresByVintageId(id).stream()
+                .map(GenreInfo.Item::genreId)
+                .toList();
+
+        AdminVintageForm form = AdminVintageForm.from(vintage, existingIds, existingGenreIds);
         populateFormModel(model, form, true, id, existingImages, vintage.getVintageImageId());
         return "admin/vintages/form";
     }
@@ -273,6 +287,7 @@ public class AdminVintageController {
         model.addAttribute("vintageId", vintageId);
         model.addAttribute("existingImages", existingImages);
         model.addAttribute("thumbnailId", thumbnailId);
+        model.addAttribute("allGenres", genreService.findAllGenres());
         model.addAttribute("kakaoMapJsKey", kakaoMapJsKey);
     }
 

@@ -1,5 +1,6 @@
 package com.vintly.domain.vintagerequest;
 
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.img.service.ImgService;
 import com.vintly.domain.member.Use;
 import com.vintly.domain.member.entity.Member;
@@ -37,6 +38,7 @@ class VintageRegisterRequestServiceTest {
     @Mock private VintageRegisterRequestRepository requestRepository;
     @Mock private MemberRepository memberRepository;
     @Mock private ImgService imgService;
+    @Mock private GenreService genreService;
 
     @InjectMocks
     private VintageRegisterRequestService requestService;
@@ -64,7 +66,7 @@ class VintageRegisterRequestServiceTest {
         // Act
         Long requestId = requestService.create(
                 7L, "라이저버브", "서울 마포구 월드컵로11길 44 1층", "@riseabove_kr",
-                "홍길동", "010-1234-5678", true, List.of(shopImg1, shopImg2), proofImg
+                "홍길동", "010-1234-5678", true, List.of(shopImg1, shopImg2), proofImg, List.of(1L, 5L)
         );
 
         // Assert
@@ -74,6 +76,7 @@ class VintageRegisterRequestServiceTest {
         verify(requestRepository).save(reqCaptor.capture());
         assertThat(reqCaptor.getValue().getOwnershipProofImgPath())
                 .isEqualTo("https://vintly.co.kr/images/vintage-request-proof/p.jpg");
+        verify(genreService).saveRequestGenres(any(VintageRegisterRequest.class), eq(List.of(1L, 5L)));
 
         @SuppressWarnings("unchecked")
         ArgumentCaptor<List<VintageRegisterRequestImg>> imgsCaptor = ArgumentCaptor.forClass(List.class);

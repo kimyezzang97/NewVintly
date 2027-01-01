@@ -32,7 +32,8 @@ public class ShopRegisterRequestController implements SwaggerVintageRequestApi {
                 req.contact(),
                 Boolean.TRUE.equals(req.privacyAgreed()),
                 req.images(),
-                req.ownershipProofImage()
+                req.ownershipProofImage(),
+                req.genreIds()
         );
 
         return new ApiResponse<>(true, 200, "매장 등록 요청이 접수되었습니다.", new ShopRegisterResponse.Create(requestId));

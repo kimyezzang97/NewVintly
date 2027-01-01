@@ -1,6 +1,7 @@
 package com.vintly.interfaces.admin;
 
 import com.vintly.application.admin.AdminVintageRegisterRequestFacade;
+import com.vintly.domain.genre.dto.GenreInfo;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.domain.vintagerequest.VintageRegisterRequestStatus;
 import com.vintly.domain.vintagerequest.dto.VintageRegisterRequestInfo;
@@ -86,6 +87,10 @@ class AdminVintageRegisterRequestControllerTest {
                         List.of(
                                 new VintageRegisterRequestInfo.Image(1L, "https://vintly.co.kr/images/vintage-request/1.jpg", 0),
                                 new VintageRegisterRequestInfo.Image(2L, "https://vintly.co.kr/images/vintage-request/2.jpg", 1)
+                        ),
+                        List.of(
+                                new GenreInfo.Item(1L, "아메카지", 1),
+                                new GenreInfo.Item(5L, "스트리트", 5)
                         )
                 ));
 
@@ -94,6 +99,9 @@ class AdminVintageRegisterRequestControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith("text/html"))
                 .andExpect(content().string(containsString("밀리언아카이브")))
+                .andExpect(content().string(containsString("아메카지")))
+                .andExpect(content().string(containsString("스트리트")))
+                .andExpect(content().string(containsString("genreIds=1")))
                 .andExpect(content().string(containsString("https://www.instagram.com/millionarchive/")))
                 .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage-request/1.jpg")))
                 .andExpect(content().string(containsString("https://vintly.co.kr/images/vintage-request-proof/p.jpg")))
