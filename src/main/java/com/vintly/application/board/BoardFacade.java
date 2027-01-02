@@ -216,6 +216,10 @@ public class BoardFacade {
             boardImgService.saveImgList(uploadedPaths, board, remainingImgs.size() + 1);
         }
 
+        if (!toDelete.isEmpty() || !newImages.isEmpty()) {
+            board.touchUpdatedAt();
+        }
+
         ImgTransactionHelper.deleteAfterCommit(imgService, deleteImgPaths);
     }
 

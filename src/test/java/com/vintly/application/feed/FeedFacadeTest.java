@@ -154,4 +154,35 @@ class FeedFacadeTest {
         assertThatThrownBy(() -> feedFacade.createComment(10L, 2L, 0L, "댓글"))
                 .isInstanceOf(MemberBlockException.BlockedByAuthorException.class);
     }
+
+    @Test
+    @DisplayName("피드 수정 시 기존 이미지 전체 교체(clearRemainImages)와 장르 전체 해제(clearGenres)를 반영하고 updatedAt을 갱신한다.")
+    void updateFeed_replacesAllImagesClearsGenresAndTouchesUpdatedAt() {
+        Member author = new Member(7L, "user@test.com", "pw", "빈틀리", null, "ROLE_USER", Use.Y, null, null);
+        Feed feed = Feed.create(author, "원래 내용", null);
+        ReflectionTestUtils.setField(feed, "feedId", 88L);
+        FeedImg oldImg = FeedImg.create(feed, "https://vintly.co.kr/images/feed/old.jpg", 0);
+        ReflectionTestUtils.setField(oldImg, "feedImgId", 10L);
+
+        MockMultipartFile newFile = new MockMultipartFile("images", "new.jpg", "image/jpeg", new byte[]{1, 2});
+
+        TransactionSynchronizationManager.initSynchronization();
+        given(feedRepository.findById(88L)).willReturn(Optional.of(feed));
+        given(feedRepository.findImageEntitiesByFeedId(88L)).willReturn(List.of(oldImg));
+        given(imgService.uploadImgList(List.of(newFile), "feed"))
+                .willReturn(List.of("https://vintly.co.kr/images/feed/new.jpg"));
+
+        feedFacade.updateFeed(88L, 7L, "원래 내용", null, true, List.of(newFile), null, false, null, true);
+
+        verify(feedRepository).deleteImages(List.of(oldImg));
+        verify(feedRepository).saveImages(anyList());
+        verify(feedRepository).deleteFeedGenresByFeedId(88L);
+        verify(feedRepository, never()).saveFeedGenres(anyList());
+        assertThat(feed.getUpdatedAt()).isNotNull();
+
+        for (TransactionSynchronization sync : TransactionSynchronizationManager.getSynchronizations()) {
+            sync.afterCommit();
+        }
+        verify(imgService).deleteImgList(List.of("https://vintly.co.kr/images/feed/old.jpg"));
+    }
 }

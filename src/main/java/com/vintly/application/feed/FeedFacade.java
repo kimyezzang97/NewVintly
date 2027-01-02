@@ -182,6 +182,22 @@ public class FeedFacade {
             Boolean clearVintage,
             List<Long> genreIds
     ) {
+        updateFeed(feedId, memberId, content, remainImgIdList, false, newImages, vintageId, clearVintage, genreIds, false);
+    }
+
+    @Transactional(rollbackFor = Exception.class)
+    public void updateFeed(
+            Long feedId,
+            Long memberId,
+            String content,
+            List<Long> remainImgIdList,
+            Boolean clearRemainImages,
+            List<MultipartFile> newImages,
+            Long vintageId,
+            Boolean clearVintage,
+            List<Long> genreIds,
+            Boolean clearGenres
+    ) {
         Feed feed = feedRepository.findById(feedId)
                 .orElseThrow(() -> new EntityNotFoundException("해당 피드를 찾을 수 없습니다."));
         ensureAuthor(feed, memberId);
@@ -190,7 +206,9 @@ public class FeedFacade {
         List<MultipartFile> newFiles = filterNonEmpty(newImages);
 
         Set<Long> keepIdSet = new LinkedHashSet<>();
-        if (remainImgIdList != null) {
+        if (Boolean.TRUE.equals(clearRemainImages)) {
+            // 기존 이미지를 전부 제거하고 새 이미지로 교체
+        } else if (remainImgIdList != null) {
             keepIdSet.addAll(remainImgIdList);
         } else {
             for (FeedImg img : existingImages) {
@@ -222,7 +240,14 @@ public class FeedFacade {
             nextVintage = feed.getVintage();
         }
 
-        List<Genre> nextGenres = genreIds != null ? resolveDistinctGenres(genreIds) : null;
+        List<Genre> nextGenres;
+        if (Boolean.TRUE.equals(clearGenres)) {
+            nextGenres = List.of();
+        } else if (genreIds != null) {
+            nextGenres = resolveDistinctGenres(genreIds);
+        } else {
+            nextGenres = null;
+        }
 
         List<String> uploadedUrls = List.of();
         if (!newFiles.isEmpty()) {
@@ -255,6 +280,10 @@ public class FeedFacade {
                         .toList();
                 feedRepository.saveFeedGenres(fgEntities);
             }
+        }
+
+        if (!toRemove.isEmpty() || !uploadedUrls.isEmpty() || nextGenres != null) {
+            feed.touchUpdatedAt();
         }
     }
 

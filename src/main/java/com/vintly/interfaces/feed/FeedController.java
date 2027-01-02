@@ -88,10 +88,12 @@ public class FeedController implements SwaggerFeedApi {
                 SecurityUtil.getCurrentMemberId(),
                 req.content(),
                 req.remainImgIdList(),
+                req.clearRemainImages(),
                 req.images(),
                 req.vintageId(),
                 req.clearVintage(),
-                req.genreIds()
+                req.genreIds(),
+                req.clearGenres()
         );
         return new ApiResponse<>(true, 200, "피드가 수정되었습니다.", null);
     }

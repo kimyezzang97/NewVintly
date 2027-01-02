@@ -38,6 +38,9 @@ public class FeedRequest {
             @Schema(description = "유지할 기존 이미지 ID 목록")
             List<Long> remainImgIdList,
 
+            @Schema(description = "기존 이미지를 모두 삭제하고 새 이미지로 교체할지 여부")
+            Boolean clearRemainImages,
+
             @Schema(description = "추가할 새 이미지 (기존 포함 최대 5장)")
             @Size(max = 5, message = "피드 사진은 최대 5장까지 업로드 가능합니다.")
             List<MultipartFile> images,
@@ -50,7 +53,10 @@ public class FeedRequest {
 
             @Schema(description = "장르 ID 목록 (선택, 최대 3개)")
             @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
-            List<Long> genreIds
+            List<Long> genreIds,
+
+            @Schema(description = "장르 태그 전체 해제 여부")
+            Boolean clearGenres
     ) {}
 
     public record CreateComment(
