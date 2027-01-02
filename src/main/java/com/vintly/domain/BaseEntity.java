@@ -22,4 +22,11 @@ public class BaseEntity {
     @LastModifiedDate
     @Column(name = "updated_at", nullable = false) //2025-07-02 12:45:30
     private LocalDateTime updatedAt;
+
+    /**
+     * 연관 이미지/장르 등 하위 테이블만 변경된 경우에도 본문 엔티티의 수정 시각을 갱신한다.
+     */
+    public void touchUpdatedAt() {
+        this.updatedAt = LocalDateTime.now();
+    }
 }

@@ -1,6 +1,7 @@
 package com.vintly.interfaces.vintage;
 
 import com.vintly.domain.vintage.dto.VintageInfo;
+import com.vintly.interfaces.genre.GenreResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
@@ -38,7 +39,10 @@ public class VintageResponse {
             BigDecimal lon,
 
             @Schema(description = "대표 이미지 경로")
-            String thumbnailPath
+            String thumbnailPath,
+
+            @Schema(description = "장르 목록")
+            List<GenreResponse.Item> genres
             ){}
 
     // 빈티지 매장 상세 조회
@@ -68,6 +72,9 @@ public class VintageResponse {
             @Schema(description = "인스타그램 계정 또는 URL (미등록 시 null)")
             String instagram,
 
+            @Schema(description = "장르 목록")
+            List<GenreResponse.Item> genres,
+
             @Schema(description = "이미지 리스트")
             List<Image> imgList,
 
@@ -90,6 +97,9 @@ public class VintageResponse {
                     info.lat(),
                     info.lon(),
                     info.instagram(),
+                    info.genres().stream()
+                            .map(GenreResponse.Item::from)
+                            .toList(),
                     info.imgList().stream()
                             .map(Image::from)
                             .toList(),
@@ -130,6 +140,9 @@ public class VintageResponse {
             @Schema(description = "댓글 작성자 닉네임")
             String nickname,
 
+            @Schema(description = "댓글 작성자 프로필 이미지 URL (미등록 시 null)")
+            String profileImgPath,
+
             @Schema(description = "댓글 내용")
             String content,
 
@@ -145,6 +158,7 @@ public class VintageResponse {
                     info.parentCommentId(),
                     info.memberId(),
                     info.nickname(),
+                    info.profileImgPath(),
                     info.content(),
                     info.createdAt(),
                     info.edited()

@@ -1,6 +1,8 @@
 package com.vintly.application.vintage;
 
 import com.vintly.domain.block.service.MemberBlockService;
+import com.vintly.domain.genre.dto.GenreInfo;
+import com.vintly.domain.genre.service.GenreService;
 import com.vintly.domain.img.service.ImgService;
 import com.vintly.domain.member.service.MemberService;
 import com.vintly.domain.vintage.entity.Vintage;
@@ -50,6 +52,7 @@ class VintageFacadeTest {
     @Mock private VintageImgService vintageImgService;
     @Mock private VintageCommentService vintageCommentService;
     @Mock private VintageService vintageService;
+    @Mock private GenreService genreService;
     @Mock private MemberService memberService;
     @Mock private MemberBlockService memberBlockService;
 
@@ -74,6 +77,7 @@ class VintageFacadeTest {
         given(vintageImgService.findImgListByVintageId(1L)).willReturn(List.of());
         given(vintageLikeService.countLikesByVintageId(1L)).willReturn(5);
         given(vintageCommentService.findCommentsByVintageId(1L, List.of())).willReturn(List.of());
+        given(genreService.findGenresByVintageId(1L)).willReturn(List.of(new GenreInfo.Item(1L, "아메카지", 1)));
 
         // Act
         VintageResponse.Vintage response = vintageFacade.getVintage(1L);
@@ -82,6 +86,8 @@ class VintageFacadeTest {
         assertThat(response.vintageId()).isEqualTo(1L);
         assertThat(response.name()).isEqualTo("기존 매장");
         assertThat(response.instagram()).isNull();
+        assertThat(response.genres()).hasSize(1);
+        assertThat(response.genres().get(0).name()).isEqualTo("아메카지");
         assertThat(response.likeCount()).isEqualTo(5);
         assertThat(response.liked()).isFalse();
         verify(memberService, never()).findByEmail(any());
@@ -144,6 +150,7 @@ class VintageFacadeTest {
         vintageFacade.deleteVintage(1L);
 
         // Assert — 커밋 전 물리 파일 미삭제
+        verify(genreService).deleteAllByVintageId(1L);
         verify(vintageCommentService).deleteAllCommentsByVintage(vintage);
         verify(vintageLikeService).deleteAllLikesByVintage(vintage);
         verify(vintageImgService).deleteAll(List.of(img1, img2));
@@ -236,8 +243,9 @@ class VintageFacadeTest {
 
         // 3) 빈 문자열 전달 -> 미등록(null)으로 초기화
         vintageFacade.updateVintage(1L, new VintageRequest.UpdateVintage(
-                null, null, null, null, null, null, List.of(100L), null, null, "   "));
+                null, null, null, null, null, null, List.of(100L), null, null, "   ", List.of(1L, 3L)));
         assertThat(vintage.getInstagram()).isNull();
+        verify(genreService).replaceVintageGenres(vintage, List.of(1L, 3L));
 
         triggerAfterCommit();
     }

@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('문의 · 요청 #' + ${inq.inquiryId})}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <!-- 상단 바 -->
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+            <a th:href="@{/admin/inquiries}" class="btn btn-outline-secondary btn-sm">
+                <i class="bi bi-arrow-left me-1"></i>문의 목록으로
+            </a>
+            <div class="d-flex align-items-center gap-2">
+                <form th:if="${inq.status.name() == 'PENDING'}"
+                      th:action="@{/admin/inquiries/{id}/in-progress(id=${inq.inquiryId})}"
+                      method="post">
+                    <button type="submit" class="btn btn-outline-primary btn-sm fw-semibold">
+                        <i class="bi bi-hourglass-split me-1"></i>확인 중으로 변경
+                    </button>
+                </form>
+                <span class="badge fs-6 px-3 py-2"
+                      th:classappend="${inq.status.name() == 'PENDING'} ? ' text-bg-warning' : (${inq.status.name() == 'IN_PROGRESS'} ? ' text-bg-info text-dark' : ' text-bg-success')"
+                      th:text="${inq.status.description}">접수됨</span>
+            </div>
+        </div>
+
+        <div class="row g-3 mb-3">
+            <!-- 좌측: 문의 본문 -->
+            <div class="col-12 col-lg-8">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4">
+                        <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                            <span class="badge text-bg-light border text-muted" th:text="'문의 #' + ${inq.inquiryId}">#1</span>
+                            <span class="badge text-bg-dark" th:text="${inq.category.description}">기능 제안 / 요청</span>
+                        </div>
+                        <h2 class="h5 fw-bold mb-3" th:text="${inq.title}">문의 제목</h2>
+                        <div class="p-3 bg-light rounded-2 small comment-content" style="white-space: pre-wrap; line-height: 1.7;"
+                             th:text="${inq.content}">문의 내용</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 우측: 작성자 및 메타 정보 -->
+            <div class="col-12 col-lg-4">
+                <div class="card border-0 shadow-sm rounded-3 h-100">
+                    <div class="card-body p-3 p-lg-4">
+                        <h2 class="h6 fw-bold mb-3">작성자 및 접수 정보</h2>
+                        <dl class="row small mb-0">
+                            <dt class="col-4 text-muted fw-semibold">작성 회원</dt>
+                            <dd class="col-8 mb-3">
+                                <div th:if="${inq.memberNickname != null}">
+                                    <span class="fw-semibold" th:text="${inq.memberNickname}">닉네임</span>
+                                    <span class="text-muted small" th:text="'(#' + ${inq.memberId} + ')'"></span>
+                                    <div class="text-muted small" th:if="${inq.memberEmail != null}" th:text="${inq.memberEmail}"></div>
+                                </div>
+                                <span th:if="${inq.memberNickname == null}" class="badge text-bg-secondary">탈퇴회원</span>
+                            </dd>
+
+                            <dt class="col-4 text-muted fw-semibold">접수일</dt>
+                            <dd class="col-8 mb-2 text-muted"
+                                th:text="${inq.createdAt != null ? #temporals.format(inq.createdAt, 'yyyy-MM-dd HH:mm') : '-'}">2027-01-01 12:00</dd>
+
+                            <dt class="col-4 text-muted fw-semibold">답변일</dt>
+                            <dd class="col-8 mb-0 text-muted"
+                                th:text="${inq.answeredAt != null ? #temporals.format(inq.answeredAt, 'yyyy-MM-dd HH:mm') : '미답변'}">미답변</dd>
+                        </dl>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 첨부 이미지 (있을 때만 노출) -->
+        <div th:if="${images != null and !#lists.isEmpty(images)}" class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-body p-3 p-lg-4">
+                <h2 class="h6 fw-bold mb-3">
+                    <i class="bi bi-images me-1 text-success"></i>첨부 이미지
+                    <span class="badge text-bg-secondary ms-1" th:text="${#lists.size(images)} + ' / 3'">1 / 3</span>
+                </h2>
+                <div class="row g-3">
+                    <div th:each="img : ${images}" class="col-12 col-sm-4">
+                        <a th:href="${img.imgPath}" target="_blank" rel="noopener noreferrer"
+                           class="d-block rounded-2 overflow-hidden border bg-light">
+                            <img th:src="${img.imgPath}" alt="문의 첨부 이미지" class="w-100"
+                                 style="height: 220px; object-fit: cover;">
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 관리자 답변 폼 (등록 및 수정 가능) -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-body p-3 p-lg-4">
+                <div class="d-flex justify-content-between align-items-center mb-2">
+                    <h2 class="h6 fw-bold mb-0">
+                        <i class="bi bi-reply-fill me-1 text-success"></i>
+                        <span th:text="${inq.status.name() == 'ANSWERED'} ? '관리자 답변 (수정 가능)' : '관리자 답변 작성'">관리자 답변 작성</span>
+                    </h2>
+                    <span th:if="${inq.answeredAt != null}" class="small text-muted"
+                          th:text="'최근 답변: ' + ${#temporals.format(inq.answeredAt, 'yyyy-MM-dd HH:mm')}"></span>
+                </div>
+                <p class="small text-muted mb-3">
+                    답변을 저장하면 상태가 자동으로 <strong>답변 완료</strong>로 전환되며, 사용자가 마이페이지에서 바로 확인할 수 있습니다.
+                </p>
+
+                <form th:action="@{/admin/inquiries/{id}/reply(id=${inq.inquiryId})}" method="post">
+                    <div class="mb-3">
+                        <label for="adminReply" class="form-label small fw-semibold">답변 내용 <span class="text-danger">*</span></label>
+                        <textarea id="adminReply" name="adminReply" rows="5" maxlength="2000" required
+                                  class="form-control"
+                                  placeholder="사용자에게 전달할 답변을 입력해 주세요."
+                                  th:text="${inq.adminReply}"></textarea>
+                    </div>
+                    <div class="d-flex justify-content-end">
+                        <button type="submit" class="btn btn-success btn-sm px-4 fw-semibold">
+                            <i class="bi bi-send me-1"></i>
+                            <span th:text="${inq.status.name() == 'ANSWERED'} ? '답변 수정 저장' : '답변 등록'">답변 등록</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </section>
+</div>
+</body>
+</html>

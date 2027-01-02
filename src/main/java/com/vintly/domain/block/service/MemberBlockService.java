@@ -3,12 +3,13 @@ package com.vintly.domain.block.service;
 import com.vintly.domain.block.dto.MemberBlockInfo;
 import com.vintly.domain.block.entity.MemberBlock;
 import com.vintly.domain.block.repo.MemberBlockRepository;
+import com.vintly.domain.follow.repo.MemberFollowRepository;
 import com.vintly.domain.member.entity.Member;
 import com.vintly.domain.member.repo.MemberRepository;
 import com.vintly.interfaces.block.MemberBlockException;
 import com.vintly.interfaces.member.MemberException;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,11 +17,29 @@ import java.util.List;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class MemberBlockService {
 
     private final MemberBlockRepository memberBlockRepository;
     private final MemberRepository memberRepository;
+    private final MemberFollowRepository memberFollowRepository;
+
+    @Autowired
+    public MemberBlockService(
+            MemberBlockRepository memberBlockRepository,
+            MemberRepository memberRepository,
+            MemberFollowRepository memberFollowRepository
+    ) {
+        this.memberBlockRepository = memberBlockRepository;
+        this.memberRepository = memberRepository;
+        this.memberFollowRepository = memberFollowRepository;
+    }
+
+    public MemberBlockService(
+            MemberBlockRepository memberBlockRepository,
+            MemberRepository memberRepository
+    ) {
+        this(memberBlockRepository, memberRepository, null);
+    }
 
     /**
      * 차단. 이미 차단한 상대면 아무것도 하지 않는다.
@@ -46,6 +65,10 @@ public class MemberBlockService {
 
         // INSERT IGNORE로 동시 중복 차단 시 rollback-only 오염(UnexpectedRollbackException) 없이 멱등 처리한다.
         memberBlockRepository.insertIgnore(blockerId, blockedId);
+        // 차단 시 양방향 팔로우 관계를 자동 해제한다.
+        if (memberFollowRepository != null) {
+            memberFollowRepository.deleteBetween(blockerId, blockedId);
+        }
     }
 
     // 차단하지 않은 상대를 해제해도 오류가 아니다. 결과("차단하지 않은 상태")가 같다.

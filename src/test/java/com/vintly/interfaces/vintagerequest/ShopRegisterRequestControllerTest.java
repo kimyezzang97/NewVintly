@@ -17,6 +17,8 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import java.util.List;
+
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyList;
@@ -65,11 +67,11 @@ class ShopRegisterRequestControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value(401));
 
-        verify(requestService, never()).create(anyLong(), anyString(), anyString(), any(), anyString(), anyString(), anyBoolean(), any(), any());
+        verify(requestService, never()).create(anyLong(), anyString(), anyString(), any(), anyString(), anyString(), anyBoolean(), any(), any(), any());
     }
 
     @Test
-    @DisplayName("로그인 사용자가 매장 사진과 선택 소유 확인 사진으로 요청하면 200과 requestId를 반환한다.")
+    @DisplayName("로그인 사용자가 매장 사진, 선택 소유 확인 사진, 선택 장르로 요청하면 200과 requestId를 반환한다.")
     void createRequest_authenticatedWithPhotos_returns200() throws Exception {
         // Arrange
         String token = jwtUtil.createJwt("access", "user@vintly.co.kr", "ROLE_USER", 7L, 60_000L);
@@ -85,7 +87,8 @@ class ShopRegisterRequestControllerTest {
                 eq("010-1234-5678"),
                 eq(true),
                 anyList(),
-                any()
+                any(),
+                eq(List.of(1L, 3L))
         )).willReturn(55L);
 
         // Act & Assert
@@ -98,7 +101,8 @@ class ShopRegisterRequestControllerTest {
                         .param("instagram", "@riseabove_kr")
                         .param("ownerName", "홍길동")
                         .param("contact", "010-1234-5678")
-                        .param("privacyAgreed", "true"))
+                        .param("privacyAgreed", "true")
+                        .param("genreIds", "1", "3"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.code").value(200))
@@ -120,6 +124,7 @@ class ShopRegisterRequestControllerTest {
                 eq("010-1234-5678"),
                 eq(true),
                 anyList(),
+                isNull(),
                 isNull()
         )).willReturn(56L);
 
@@ -165,6 +170,19 @@ class ShopRegisterRequestControllerTest {
                 .andExpect(jsonPath("$.success").value(false))
                 .andExpect(jsonPath("$.code").value(400));
 
-        verify(requestService, never()).create(anyLong(), anyString(), anyString(), any(), anyString(), anyString(), anyBoolean(), any(), any());
+        mockMvc.perform(multipart("/api/v1/vintage-requests")
+                        .file(shopImg)
+                        .header("access", token)
+                        .param("shopName", "라이저버브")
+                        .param("address", "서울 마포구")
+                        .param("ownerName", "홍길동")
+                        .param("contact", "010-1234-5678")
+                        .param("privacyAgreed", "true")
+                        .param("genreIds", "1", "2", "3", "4"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(false))
+                .andExpect(jsonPath("$.code").value(400));
+
+        verify(requestService, never()).create(anyLong(), anyString(), anyString(), any(), anyString(), anyString(), anyBoolean(), any(), any(), any());
     }
 }

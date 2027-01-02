@@ -85,6 +85,15 @@
                                 <span class="badge text-bg-light border" th:text="${vintage.district}">마포구</span>
                             </dd>
 
+                            <dt class="col-sm-3 text-muted fw-semibold">장르</dt>
+                            <dd class="col-sm-9 mb-2">
+                                <span th:if="${genres != null and !#lists.isEmpty(genres)}"
+                                      th:each="g : ${genres}"
+                                      class="badge rounded-pill text-bg-dark me-1 mb-1"
+                                      th:text="${g.name}">아메카지</span>
+                                <span th:if="${genres == null or #lists.isEmpty(genres)}" class="text-muted">미등록</span>
+                            </dd>
+
                             <dt class="col-sm-3 text-muted fw-semibold">상세 주소</dt>
                             <dd class="col-sm-9 mb-2" th:text="${vintage.detailAddr}">연남동 1-1</dd>
 

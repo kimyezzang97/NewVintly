@@ -1,5 +1,6 @@
 package com.vintly.domain.vintage.dto;
 
+import com.vintly.domain.genre.dto.GenreInfo;
 import com.vintly.interfaces.vintage.VintageResponse;
 import io.swagger.v3.oas.annotations.media.Schema;
 
@@ -72,6 +73,9 @@ public class VintageInfo {
             // 인스타그램 계정 또는 URL (선택)
             String instagram,
 
+            // 장르 목록
+            List<GenreInfo.Item> genres,
+
             // 이미지 리스트
             List<Image> imgList,
 
@@ -83,7 +87,24 @@ public class VintageInfo {
 
             // 댓글 목록
             List<Comment> comments
-    ) {}
+    ) {
+        public VintageDetail(
+                Long vintageId,
+                String name,
+                String state,
+                String district,
+                String detailAddr,
+                BigDecimal lat,
+                BigDecimal lon,
+                String instagram,
+                List<Image> imgList,
+                int likeCount,
+                boolean liked,
+                List<Comment> comments
+        ) {
+            this(vintageId, name, state, district, detailAddr, lat, lon, instagram, List.of(), imgList, likeCount, liked, comments);
+        }
+    }
 
     public record Comment(
             // 댓글 ID
@@ -98,6 +119,9 @@ public class VintageInfo {
             // 댓글 작성자 닉네임
             String nickname,
 
+            // 댓글 작성자 프로필 이미지 URL (미등록 시 null)
+            String profileImgPath,
+
             // 댓글 내용
             String content,
 
@@ -106,7 +130,19 @@ public class VintageInfo {
 
             // 수정 여부
             boolean edited
-    ) {}
+    ) {
+        public Comment(
+                Long commentId,
+                Long parentCommentId,
+                Long memberId,
+                String nickname,
+                String content,
+                LocalDateTime createdAt,
+                boolean edited
+        ) {
+            this(commentId, parentCommentId, memberId, nickname, null, content, createdAt, edited);
+        }
+    }
 
     public record Image(
             // 이미지 ID

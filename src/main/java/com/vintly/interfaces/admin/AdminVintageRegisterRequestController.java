@@ -1,6 +1,7 @@
 package com.vintly.interfaces.admin;
 
 import com.vintly.application.admin.AdminVintageRegisterRequestFacade;
+import com.vintly.domain.genre.dto.GenreInfo;
 import com.vintly.domain.vintage.entity.Vintage;
 import com.vintly.domain.vintagerequest.VintageRegisterRequestStatus;
 import com.vintly.domain.vintagerequest.dto.VintageRegisterRequestInfo;
@@ -67,6 +68,8 @@ public class AdminVintageRegisterRequestController {
         model.addAttribute("pageTitle", "매장 등록 요청 #" + id);
         model.addAttribute("req", request);
         model.addAttribute("images", detail.images());
+        model.addAttribute("genres", detail.genres());
+        model.addAttribute("requestedGenreIds", detail.genres().stream().map(GenreInfo.Item::genreId).toList());
         model.addAttribute("instagramUrl", resolveInstagramUrl(request.instagram()));
         return "admin/vintage-requests/detail";
     }

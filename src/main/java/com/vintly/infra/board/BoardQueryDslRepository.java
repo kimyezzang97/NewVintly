@@ -21,6 +21,7 @@ import static com.vintly.domain.board.entity.QBoard.board;
 import static com.vintly.domain.board.entity.QBoardImg.boardImg;
 import static com.vintly.domain.board.entity.QBoardLike.boardLike;
 import static com.vintly.domain.board.entity.QBoardComment.boardComment;
+import static com.vintly.domain.member.entity.QMember.member;
 
 @Repository
 @RequiredArgsConstructor
@@ -35,6 +36,7 @@ public class BoardQueryDslRepository {
                         board.boardId,
                         board.member.memberId,
                         board.authorNickname,
+                        member.profileImgPath.max(),
                         board.title,
                         board.viewCount,
                         boardLike.boardLikeId.countDistinct(),
@@ -44,6 +46,7 @@ public class BoardQueryDslRepository {
                         board.updatedAt
                 ))
                 .from(board)
+                .leftJoin(board.member, member)
                 .leftJoin(boardLike).on(boardLike.board.boardId.eq(board.boardId))
                 .leftJoin(boardComment).on(boardComment.board.boardId.eq(board.boardId))
                 .leftJoin(boardImg).on(

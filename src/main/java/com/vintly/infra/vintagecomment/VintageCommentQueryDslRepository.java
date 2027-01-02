@@ -30,6 +30,7 @@ public class VintageCommentQueryDslRepository {
                         vintageComment.parentCommentId,
                         member.memberId,
                         vintageComment.authorNickname,
+                        member.profileImgPath,
                         vintageComment.content,
                         vintageComment.createdAt,
                         vintageComment.createdAt.ne(vintageComment.updatedAt)

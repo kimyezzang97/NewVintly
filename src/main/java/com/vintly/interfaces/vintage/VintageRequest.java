@@ -47,13 +47,24 @@ public class VintageRequest {
 
             @Schema(description = "인스타그램 계정 또는 URL (선택)")
             @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
-            String instagram
+            String instagram,
+
+            @Schema(description = "장르 ID 목록 (선택, 최대 3개)")
+            @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
+            List<Long> genreIds
         ){
             public CreateVintage(
                     String name, String state, String district, String detailAddr,
                     BigDecimal lat, BigDecimal lon, List<MultipartFile> images
             ) {
-                this(name, state, district, detailAddr, lat, lon, images, null);
+                this(name, state, district, detailAddr, lat, lon, images, null, null);
+            }
+
+            public CreateVintage(
+                    String name, String state, String district, String detailAddr,
+                    BigDecimal lat, BigDecimal lon, List<MultipartFile> images, String instagram
+            ) {
+                this(name, state, district, detailAddr, lat, lon, images, instagram, null);
             }
         }
 
@@ -94,13 +105,17 @@ public class VintageRequest {
 
                 @Schema(description = "인스타그램 계정 또는 URL (선택, 빈 문자열 전달 시 삭제)")
                 @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
-                String instagram
+                String instagram,
+
+                @Schema(description = "장르 ID 목록 (선택, 최대 3개, null이면 기존 유지, 빈 목록 전달 시 전체 해제)")
+                @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
+                List<Long> genreIds
         ){
             public UpdateVintage(
                     String name, String state, String district, String detailAddr,
                     BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList
             ) {
-                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, null, null);
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, null, null, null);
             }
 
             public UpdateVintage(
@@ -108,7 +123,15 @@ public class VintageRequest {
                     BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList,
                     Long thumbnailImgId
             ) {
-                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, thumbnailImgId, null);
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, thumbnailImgId, null, null);
+            }
+
+            public UpdateVintage(
+                    String name, String state, String district, String detailAddr,
+                    BigDecimal lat, BigDecimal lon, List<Long> remainImgIdList, List<MultipartFile> imgList,
+                    Long thumbnailImgId, String instagram
+            ) {
+                this(name, state, district, detailAddr, lat, lon, remainImgIdList, imgList, thumbnailImgId, instagram, null);
             }
 
             public List<Long> remainImageIdList() {

@@ -2,6 +2,9 @@ package com.vintly.application.report;
 
 import com.vintly.domain.board.repo.BoardCommentRepository;
 import com.vintly.domain.board.repo.BoardRepository;
+import com.vintly.domain.feed.entity.Feed;
+import com.vintly.domain.feed.entity.FeedComment;
+import com.vintly.domain.feed.repo.FeedRepository;
 import com.vintly.domain.report.ReportReason;
 import com.vintly.domain.report.ReportTargetType;
 import com.vintly.domain.report.dto.ReportInfo;
@@ -9,7 +12,7 @@ import com.vintly.domain.report.service.ReportService;
 import com.vintly.domain.vintagecomment.entity.VintageComment;
 import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.interfaces.report.ReportException;
-import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,13 +20,37 @@ import java.util.List;
 import java.util.Optional;
 
 @Component
-@RequiredArgsConstructor
 public class ReportFacade {
 
     private final ReportService reportService;
     private final BoardRepository boardRepository;
     private final BoardCommentRepository boardCommentRepository;
     private final VintageCommentRepository vintageCommentRepository;
+    private final FeedRepository feedRepository;
+
+    @Autowired
+    public ReportFacade(
+            ReportService reportService,
+            BoardRepository boardRepository,
+            BoardCommentRepository boardCommentRepository,
+            VintageCommentRepository vintageCommentRepository,
+            FeedRepository feedRepository
+    ) {
+        this.reportService = reportService;
+        this.boardRepository = boardRepository;
+        this.boardCommentRepository = boardCommentRepository;
+        this.vintageCommentRepository = vintageCommentRepository;
+        this.feedRepository = feedRepository;
+    }
+
+    public ReportFacade(
+            ReportService reportService,
+            BoardRepository boardRepository,
+            BoardCommentRepository boardCommentRepository,
+            VintageCommentRepository vintageCommentRepository
+    ) {
+        this(reportService, boardRepository, boardCommentRepository, vintageCommentRepository, null);
+    }
 
     /**
      * 신고 접수. 대상 존재 확인과 자기 콘텐츠 판정을 거쳐 ReportService에 넘긴다.
@@ -72,6 +99,18 @@ public class ReportFacade {
 
             case VINTAGE_COMMENT -> {
                 VintageComment comment = vintageCommentRepository.findById(targetId)
+                        .orElseThrow(ReportException.ReportTargetNotFoundException::new);
+                yield Optional.ofNullable(comment.getMember()).map(member -> member.getMemberId());
+            }
+
+            case FEED -> {
+                Feed feed = feedRepository.findById(targetId)
+                        .orElseThrow(ReportException.ReportTargetNotFoundException::new);
+                yield Optional.ofNullable(feed.getMember()).map(member -> member.getMemberId());
+            }
+
+            case FEED_COMMENT -> {
+                FeedComment comment = feedRepository.findCommentById(targetId)
                         .orElseThrow(ReportException.ReportTargetNotFoundException::new);
                 yield Optional.ofNullable(comment.getMember()).map(member -> member.getMemberId());
             }

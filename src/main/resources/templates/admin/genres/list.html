@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{admin/layout/base :: head('장르 관리')}"></head>
+<body>
+<div th:replace="~{admin/layout/base :: layout(${activeMenu}, ${pageTitle}, ~{::section})}">
+    <section>
+        <!-- 새 장르 등록 카드 -->
+        <div class="card border-0 shadow-sm rounded-3 mb-3">
+            <div class="card-body p-3 p-lg-4">
+                <h2 class="h6 fw-bold mb-3">
+                    <i class="bi bi-plus-circle me-1 text-success"></i>새 장르 추가
+                </h2>
+                <form th:action="@{/admin/genres}" method="post" class="row g-2 align-items-end">
+                    <div class="col-12 col-sm-6 col-md-5">
+                        <label for="newGenreName" class="form-label small text-muted mb-1">장르명 <span class="text-danger">*</span></label>
+                        <input type="text" id="newGenreName" name="name" maxlength="30"
+                               class="form-control form-control-sm" placeholder="예: 아메카지" required>
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-2">
+                        <label for="newGenreOrder" class="form-label small text-muted mb-1">노출 순서</label>
+                        <input type="number" id="newGenreOrder" name="sortOrder" min="0"
+                               th:value="${nextSortOrder}" class="form-control form-control-sm" required>
+                    </div>
+                    <div class="col-6 col-sm-3 col-md-2">
+                        <button type="submit" class="btn btn-success btn-sm w-100 fw-semibold">
+                            <i class="bi bi-plus-lg me-1"></i>추가
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- 장르 목록 테이블 -->
+        <div class="card border-0 shadow-sm rounded-3">
+            <div class="card-header bg-white border-bottom px-3 px-lg-4 py-3 d-flex justify-content-between align-items-center">
+                <h2 class="h6 fw-bold mb-0">
+                    등록된 장르 <span class="badge text-bg-secondary ms-1" th:text="${#lists.size(genres)}">0</span>
+                </h2>
+                <span class="small text-muted">노출 순서 오름차순으로 사용자 화면에 노출됩니다.</span>
+            </div>
+
+            <div th:if="${#lists.isEmpty(genres)}" class="card-body py-5 text-center text-muted">
+                <i class="bi bi-tags fs-1 d-block mb-2 opacity-50"></i>
+                <p class="mb-0">등록된 장르가 없습니다. 위에서 첫 장르를 추가해 주세요.</p>
+            </div>
+
+            <div th:if="${!#lists.isEmpty(genres)}" class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small text-muted">
+                    <tr>
+                        <th style="width: 72px;">ID</th>
+                        <th style="width: 110px;">노출 순서</th>
+                        <th>장르명</th>
+                        <th style="width: 130px;">연결 매장 수</th>
+                        <th style="width: 160px;" class="text-end">관리</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:each="g : ${genres}">
+                        <td class="text-muted small" th:text="'#' + ${g.genreId}">#1</td>
+                        <td class="small font-monospace" th:text="${g.sortOrder}">1</td>
+                        <td class="fw-semibold" th:text="${g.name}">아메카지</td>
+                        <td class="small">
+                            <span class="badge text-bg-light border" th:text="${g.vintageCount} + '곳'">0곳</span>
+                        </td>
+                        <td class="text-end">
+                            <button type="button" class="btn btn-outline-primary btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#editGenreModal"
+                                    th:attr="data-genre-id=${g.genreId},data-genre-name=${g.name},data-genre-order=${g.sortOrder}">
+                                수정
+                            </button>
+                            <button type="button" class="btn btn-outline-danger btn-sm"
+                                    data-bs-toggle="modal" data-bs-target="#deleteGenreModal"
+                                    th:attr="data-genre-id=${g.genreId},data-genre-name=${g.name},data-vintage-count=${g.vintageCount}">
+                                삭제
+                            </button>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+        <!-- 장르 수정 모달 -->
+        <div class="modal fade" id="editGenreModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <form id="editGenreForm" method="post">
+                        <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                        <div class="modal-header">
+                            <h2 class="modal-title h6 fw-bold">장르 수정</h2>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                        </div>
+                        <div class="modal-body">
+                            <div class="mb-3">
+                                <label for="editGenreName" class="form-label small fw-semibold">장르명 <span class="text-danger">*</span></label>
+                                <input type="text" id="editGenreName" name="name" maxlength="30" class="form-control" required>
+                            </div>
+                            <div class="mb-0">
+                                <label for="editGenreOrder" class="form-label small fw-semibold">노출 순서</label>
+                                <input type="number" id="editGenreOrder" name="sortOrder" min="0" class="form-control" required>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                            <button type="submit" class="btn btn-primary btn-sm">저장</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- 장르 삭제 모달 -->
+        <div class="modal fade" id="deleteGenreModal" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h2 class="modal-title h6 fw-bold">장르 삭제</h2>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="닫기"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="mb-1"><strong id="deleteGenreName">장르</strong> 장르를 삭제하시겠습니까?</p>
+                        <p id="deleteGenreWarning" class="small text-danger mb-0">매장 및 요청과의 연결도 함께 해제되며 복구할 수 없습니다.</p>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary btn-sm" data-bs-dismiss="modal">취소</button>
+                        <form id="deleteGenreForm" method="post">
+                            <input type="hidden" th:name="${_csrf.parameterName}" th:value="${_csrf.token}">
+                            <button type="submit" class="btn btn-danger btn-sm">삭제</button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <script>
+            document.addEventListener('DOMContentLoaded', function () {
+                const editModal = document.getElementById('editGenreModal');
+                if (editModal) {
+                    editModal.addEventListener('show.bs.modal', function (event) {
+                        const btn = event.relatedTarget;
+                        const id = btn.getAttribute('data-genre-id');
+                        document.getElementById('editGenreForm').setAttribute('action', '/admin/genres/' + id);
+                        document.getElementById('editGenreName').value = btn.getAttribute('data-genre-name') || '';
+                        document.getElementById('editGenreOrder').value = btn.getAttribute('data-genre-order') || '0';
+                    });
+                }
+
+                const deleteModal = document.getElementById('deleteGenreModal');
+                if (deleteModal) {
+                    deleteModal.addEventListener('show.bs.modal', function (event) {
+                        const btn = event.relatedTarget;
+                        const id = btn.getAttribute('data-genre-id');
+                        const name = btn.getAttribute('data-genre-name') || '';
+                        const count = parseInt(btn.getAttribute('data-vintage-count') || '0', 10);
+                        document.getElementById('deleteGenreForm').setAttribute('action', '/admin/genres/' + id + '/delete');
+                        document.getElementById('deleteGenreName').textContent = name;
+                        const warn = document.getElementById('deleteGenreWarning');
+                        warn.textContent = count > 0
+                            ? '현재 ' + count + '곳의 매장에 연결되어 있습니다. 삭제 시 해당 매장의 장르 태그도 함께 해제됩니다.'
+                            : '삭제된 장르는 복구할 수 없습니다.';
+                    });
+                }
+            });
+        </script>
+    </section>
+</div>
+</body>
+</html>

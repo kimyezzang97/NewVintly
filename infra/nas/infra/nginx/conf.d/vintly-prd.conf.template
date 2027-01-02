@@ -10,9 +10,18 @@ server {
     ssl_certificate     /etc/letsencrypt/live/vintly.co.kr/fullchain.pem;
     ssl_certificate_key /etc/letsencrypt/live/vintly.co.kr/privkey.pem;
     ssl_protocols       TLSv1.2 TLSv1.3;
-    ssl_ciphers         HIGH:!aNULL:!MD5;
+    ssl_ciphers         ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305;
+    ssl_prefer_server_ciphers off;
     ssl_session_cache   shared:SSL:10m;
     ssl_session_timeout 10m;
+
+    # IP당 동시 연결 제한 및 백엔드 프레임워크 헤더 은닉
+    limit_conn conn_limit 40;
+    proxy_hide_header X-Powered-By;
+
+    # 공통 보안 응답 헤더 & 봇 스캐너 차단
+    include /etc/nginx/conf.d/security-headers.inc;
+    include /etc/nginx/conf.d/block-scanners.inc;
 
     # 정적 이미지 서빙 (https://vintly.co.kr/images/...)
     # 파일명에 타임스탬프+UUID가 포함되어 불변이므로 장기 브라우저 캐시 허용
@@ -21,8 +30,8 @@ server {
         alias /var/www/vintly-prd/uploads/images/;
         access_log off;
         expires 365d;
+        include /etc/nginx/conf.d/security-headers.inc;
         add_header Cache-Control "public, max-age=31536000, immutable" always;
-        add_header X-Content-Type-Options "nosniff" always;
         add_header Content-Security-Policy "default-src 'none'; sandbox" always;
         try_files $uri =404;
     }
@@ -32,8 +41,50 @@ server {
         return 403;
     }
 
-    # Spring Boot PRD 백엔드 전용 경로 (Blue/Green 동적 upstream)
-    location ~ ^/(api/|login$|logout$|admin(/|$)|members/verify/|swagger-ui(/|\.html$)|v3/api-docs(/|$)) {
+    # 운영(PRD) Swagger UI / OpenAPI 문서 — 집 내부망 / Tailscale / 집 고정 공인 IP만 허용 (외부 차단)
+    location ~ ^/(swagger-ui(/|\.html$)|v3/api-docs(/|$)) {
+        allow 127.0.0.1;
+        allow 172.30.1.0/24;
+        allow 172.16.0.0/12;
+        allow 100.64.0.0/10;
+        allow 222.117.117.110;
+        deny all;
+
+        include /etc/nginx/upstream/vintly-prd.inc;
+
+        proxy_pass $vintly_prd_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # 인증/로그인 엔드포인트 브루트포스 방어 (엄격한 Rate Limit)
+    location ~ ^/(login$|admin/login$|api/v1/auth/) {
+        limit_req zone=auth_limit burst=10 nodelay;
+        include /etc/nginx/upstream/vintly-prd.inc;
+
+        proxy_pass $vintly_prd_upstream;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+
+        proxy_connect_timeout 10s;
+        proxy_send_timeout 60s;
+        proxy_read_timeout 60s;
+    }
+
+    # Spring Boot PRD 백엔드 전용 경로 (Blue/Green 동적 upstream, 이미지 최대 10장 업로드 100M 허용)
+    location ~ ^/(api/|logout$|admin(/|$)|members/verify/) {
+        client_max_body_size 100M;
+        limit_req zone=api_limit burst=40 nodelay;
         include /etc/nginx/upstream/vintly-prd.inc;
 
         proxy_pass $vintly_prd_upstream;

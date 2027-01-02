@@ -58,6 +58,30 @@
                                 <div class="form-text small">비워두면 인스타그램 링크가 노출되지 않습니다. (@계정명 또는 인스타그램 URL 입력)</div>
                             </div>
 
+                            <div class="mb-3" th:if="${allGenres != null and !#lists.isEmpty(allGenres)}">
+                                <div class="d-flex justify-content-between align-items-center mb-1">
+                                    <label class="form-label small fw-semibold mb-0">
+                                        매장 장르 <span class="text-muted fw-normal">(선택 · 최대 3개)</span>
+                                    </label>
+                                    <span id="genreCounterBadge" class="badge text-bg-secondary">0 / 3</span>
+                                </div>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <div th:each="g : ${allGenres}" class="form-check form-check-inline m-0">
+                                        <input type="checkbox"
+                                               class="btn-check genre-checkbox"
+                                               th:id="'genre_' + ${g.genreId}"
+                                               name="genreIds"
+                                               th:value="${g.genreId}"
+                                               th:checked="${form.genreIds != null and form.genreIds.contains(g.genreId)}">
+                                        <label class="btn btn-outline-secondary btn-sm rounded-pill px-3"
+                                               th:for="'genre_' + ${g.genreId}"
+                                               th:text="${g.name}">아메카지</label>
+                                    </div>
+                                </div>
+                                <div class="invalid-feedback d-block" th:if="${#fields.hasErrors('genreIds')}" th:errors="*{genreIds}"></div>
+                                <div id="genreLimitHint" class="form-text small">최대 3개까지 선택할 수 있습니다.</div>
+                            </div>
+
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2 mt-4">
                                 <label class="form-label small fw-semibold mb-0">주소 및 위치 좌표 <span class="text-danger">*</span></label>
                                 <div class="d-flex flex-wrap gap-1">

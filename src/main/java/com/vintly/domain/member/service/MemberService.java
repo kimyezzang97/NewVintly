@@ -11,6 +11,8 @@ import com.vintly.domain.board.repo.BoardCommentRepository;
 import com.vintly.domain.block.repo.MemberBlockRepository;
 import com.vintly.domain.board.repo.BoardLikeRepository;
 import com.vintly.domain.board.repo.BoardRepository;
+import com.vintly.domain.feed.repo.FeedRepository;
+import com.vintly.domain.follow.repo.MemberFollowRepository;
 import com.vintly.domain.vintagecomment.repo.VintageCommentRepository;
 import com.vintly.domain.vintagelike.repo.VintageLikeRepository;
 import lombok.extern.slf4j.Slf4j;
@@ -40,6 +42,8 @@ public class MemberService {
     private final BoardLikeRepository boardLikeRepository;
     private final VintageLikeRepository vintageLikeRepository;
     private final MemberBlockRepository memberBlockRepository;
+    private final MemberFollowRepository memberFollowRepository;
+    private final FeedRepository feedRepository;
 
     @Autowired
     public MemberService(MemberRepository memberRepository, BCryptPasswordEncoder bCryptPasswordEncoder,
@@ -48,7 +52,9 @@ public class MemberService {
                          BoardRepository boardRepository,
                          BoardLikeRepository boardLikeRepository,
                          VintageLikeRepository vintageLikeRepository,
-                         MemberBlockRepository memberBlockRepository) {
+                         MemberBlockRepository memberBlockRepository,
+                         MemberFollowRepository memberFollowRepository,
+                         FeedRepository feedRepository) {
         this.memberRepository = memberRepository;
         this.bCryptPasswordEncoder = bCryptPasswordEncoder;
         this.vintageCommentRepository = vintageCommentRepository;
@@ -57,6 +63,20 @@ public class MemberService {
         this.boardLikeRepository = boardLikeRepository;
         this.vintageLikeRepository = vintageLikeRepository;
         this.memberBlockRepository = memberBlockRepository;
+        this.memberFollowRepository = memberFollowRepository;
+        this.feedRepository = feedRepository;
+    }
+
+    public MemberService(MemberRepository memberRepository, BCryptPasswordEncoder bCryptPasswordEncoder,
+                         VintageCommentRepository vintageCommentRepository,
+                         BoardCommentRepository boardCommentRepository,
+                         BoardRepository boardRepository,
+                         BoardLikeRepository boardLikeRepository,
+                         VintageLikeRepository vintageLikeRepository,
+                         MemberBlockRepository memberBlockRepository) {
+        this(memberRepository, bCryptPasswordEncoder, vintageCommentRepository,
+                boardCommentRepository, boardRepository, boardLikeRepository,
+                vintageLikeRepository, memberBlockRepository, null, null);
     }
 
     // email 중복 체크
@@ -107,6 +127,11 @@ public class MemberService {
         return memberRepository.findByEmail(email);
     }
 
+    @Transactional(readOnly = true)
+    public Optional<Member> findById(Long memberId) {
+        return memberRepository.findById(memberId);
+    }
+
     // 닉네임 변경 (이메일로 트랜잭션 내부에서 영속 엔티티 조회)
     @Transactional(rollbackFor = Exception.class)
     public void updateNickname(String email, String nickname) {
@@ -138,6 +163,14 @@ public class MemberService {
     }
 
     // 비밀번호 변경 (이메일로 트랜잭션 내부에서 영속 엔티티 조회)
+    @Transactional(rollbackFor = Exception.class)
+    public String updateBio(String email, String bio) {
+        Member member = memberRepository.findByEmail(email)
+                .orElseThrow(MemberException.MemberNotFoundException::new);
+        member.updateBio(bio);
+        return member.getBio();
+    }
+
     @Transactional(rollbackFor = Exception.class)
     public void updatePassword(String email, String currentPassword, String newPassword) {
         Member member = memberRepository.findByEmail(email)
@@ -171,10 +204,22 @@ public class MemberService {
         boardRepository.anonymizeMemberInBoards(member, deletedNickname);
         vintageCommentRepository.anonymizeMemberInComments(member, deletedNickname);
         boardCommentRepository.anonymizeMemberInComments(member, deletedNickname);
+        if (feedRepository != null) {
+            feedRepository.anonymizeMemberInFeeds(member, deletedNickname);
+            feedRepository.anonymizeMemberInComments(member, deletedNickname);
+        }
 
         // 좋아요는 회원과 함께 사라져야 카운트가 어긋나지 않음
         boardLikeRepository.deleteAllByMember(member);
         vintageLikeRepository.deleteAllByMember(member);
+        if (feedRepository != null) {
+            feedRepository.deleteAllLikesByMember(member);
+        }
+
+        // 팔로우 관계 정리
+        if (memberFollowRepository != null) {
+            memberFollowRepository.deleteAllByMemberId(member.getMemberId());
+        }
 
         // 차단은 개인 설정이라 남길 이유가 없다. 차단한 쪽이든 당한 쪽이든 이 회원이 걸린 행을 지운다.
         // (감사 기록인 report 는 반대로 그대로 남긴다 — CLAUDE.md 탈퇴 절차 참고)

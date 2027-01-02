@@ -49,6 +49,9 @@ public class AdminVintageForm {
     @Size(max = 255, message = "인스타그램 정보는 255자 이하로 입력해주세요.")
     private String instagram;
 
+    @Size(max = 3, message = "장르는 최대 3개까지 선택할 수 있습니다.")
+    private List<Long> genreIds = new ArrayList<>();
+
     private List<Long> remainImgIdList = new ArrayList<>();
 
     private Long thumbnailImgId;
@@ -56,6 +59,10 @@ public class AdminVintageForm {
     private List<MultipartFile> images = new ArrayList<>();
 
     public static AdminVintageForm from(Vintage vintage, List<Long> existingImgIds) {
+        return from(vintage, existingImgIds, List.of());
+    }
+
+    public static AdminVintageForm from(Vintage vintage, List<Long> existingImgIds, List<Long> existingGenreIds) {
         AdminVintageForm form = new AdminVintageForm();
         form.setName(vintage.getName());
         form.setState(vintage.getState());
@@ -64,6 +71,7 @@ public class AdminVintageForm {
         form.setLat(vintage.getLat());
         form.setLon(vintage.getLon());
         form.setInstagram(vintage.getInstagram());
+        form.setGenreIds(existingGenreIds != null ? new ArrayList<>(existingGenreIds) : new ArrayList<>());
         form.setRemainImgIdList(new ArrayList<>(existingImgIds));
         form.setThumbnailImgId(vintage.getVintageImageId());
         return form;
@@ -80,7 +88,8 @@ public class AdminVintageForm {
 
     public VintageRequest.CreateVintage toCreateRequest() {
         return new VintageRequest.CreateVintage(
-                name, state, district, detailAddr, lat, lon, nonEmptyImages(), instagram
+                name, state, district, detailAddr, lat, lon, nonEmptyImages(), instagram,
+                genreIds != null ? genreIds : List.of()
         );
     }
 
@@ -88,7 +97,8 @@ public class AdminVintageForm {
         List<Long> remainIds = remainImgIdList != null ? remainImgIdList : List.of();
         List<MultipartFile> newFiles = nonEmptyImages();
         return new VintageRequest.UpdateVintage(
-                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles, thumbnailImgId, instagram
+                name, state, district, detailAddr, lat, lon, remainIds, newFiles.isEmpty() ? null : newFiles,
+                thumbnailImgId, instagram, genreIds != null ? genreIds : List.of()
         );
     }
 }

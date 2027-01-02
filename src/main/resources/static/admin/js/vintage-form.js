@@ -1,5 +1,6 @@
 (function () {
     const MAX_IMAGES = 10;
+    const MAX_GENRES = 3;
     const DEFAULT_LAT = 37.566500;
     const DEFAULT_LON = 126.978000;
 
@@ -25,6 +26,9 @@
     const submitBtn = document.getElementById('btnSubmitVintage');
     const remainCheckboxes = Array.from(document.querySelectorAll('.remain-img-checkbox'));
     const thumbRadios = Array.from(document.querySelectorAll('.thumb-radio'));
+    const genreCheckboxes = Array.from(document.querySelectorAll('.genre-checkbox'));
+    const genreCounterBadge = document.getElementById('genreCounterBadge');
+    const genreLimitHint = document.getElementById('genreLimitHint');
 
     let isDirty = false;
     let selectedFiles = [];
@@ -372,4 +376,41 @@
     }
 
     updateImageCounter();
+
+    // ------------------------------------------------------------------
+    // 5. 매장 장르 최대 3개 선택 제한
+    // ------------------------------------------------------------------
+    function syncGenreSelection() {
+        if (genreCheckboxes.length === 0) return;
+        const checkedCount = genreCheckboxes.filter(function (cb) { return cb.checked; }).length;
+        const atLimit = checkedCount >= MAX_GENRES;
+
+        genreCheckboxes.forEach(function (cb) {
+            cb.disabled = !cb.checked && atLimit;
+        });
+
+        if (genreCounterBadge) {
+            genreCounterBadge.textContent = checkedCount + ' / ' + MAX_GENRES;
+            genreCounterBadge.className = checkedCount > MAX_GENRES
+                ? 'badge text-bg-danger'
+                : (checkedCount > 0 ? 'badge text-bg-success' : 'badge text-bg-secondary');
+        }
+        if (genreLimitHint) {
+            genreLimitHint.textContent = atLimit
+                ? '최대 ' + MAX_GENRES + '개 선택 완료 (변경하려면 선택된 장르를 먼저 해제하세요)'
+                : '최대 ' + MAX_GENRES + '개까지 선택할 수 있습니다.';
+        }
+    }
+
+    genreCheckboxes.forEach(function (cb) {
+        cb.addEventListener('change', function () {
+            const checkedCount = genreCheckboxes.filter(function (item) { return item.checked; }).length;
+            if (checkedCount > MAX_GENRES) {
+                cb.checked = false;
+            }
+            syncGenreSelection();
+        });
+    });
+
+    syncGenreSelection();
 })();

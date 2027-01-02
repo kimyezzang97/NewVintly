@@ -52,6 +52,18 @@
                     </a>
                 </li>
                 <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'inquiries'} ? ' active'" th:href="@{/admin/inquiries}">
+                        <i class="bi bi-chat-left-text"></i>
+                        <span>문의 · 요청</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'genres'} ? ' active'" th:href="@{/admin/genres}">
+                        <i class="bi bi-tags"></i>
+                        <span>장르 관리</span>
+                    </a>
+                </li>
+                <li class="nav-item">
                     <a class="nav-link" th:classappend="${activeMenu == 'reports'} ? ' active'" th:href="@{/admin/reports}">
                         <i class="bi bi-flag"></i>
                         <span>신고 관리</span>
@@ -61,6 +73,12 @@
                     <a class="nav-link" th:classappend="${activeMenu == 'boards'} ? ' active'" th:href="@{/admin/boards}">
                         <i class="bi bi-card-text"></i>
                         <span>게시판 관리</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" th:classappend="${activeMenu == 'feeds'} ? ' active'" th:href="@{/admin/feeds}">
+                        <i class="bi bi-images"></i>
+                        <span>피드 관리</span>
                     </a>
                 </li>
                 <li class="nav-item">

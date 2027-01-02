@@ -44,6 +44,7 @@ public class AdminDashboardController {
         model.addAttribute("boardCount", stats.boardCount());
         model.addAttribute("youtubeCount", stats.youtubeCount());
         model.addAttribute("pendingShopRequestCount", stats.pendingShopRequestCount());
+        model.addAttribute("unansweredInquiryCount", stats.unansweredInquiryCount());
         model.addAttribute("recentPendingReports", stats.recentPendingReports());
         return "admin/dashboard";
     }

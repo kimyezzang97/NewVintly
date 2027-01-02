@@ -18,6 +18,8 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "Member", description = "회원 관련 API")
 public interface SwaggerMemberApi {
@@ -79,6 +81,15 @@ public interface SwaggerMemberApi {
 
     @Operation(summary = "비밀번호 변경", description = "현재 로그인한 회원의 비밀번호를 변경합니다.", security = @SecurityRequirement(name = "access"))
     com.vintly.interfaces.presentation.ApiResponse<?> updatePassword(@Valid @RequestBody MemberRequest.ChangePassword request, HttpServletResponse response);
+
+    @Operation(summary = "프로필 사진 변경", description = "현재 로그인한 회원의 프로필 사진을 업로드/변경합니다.", security = @SecurityRequirement(name = "access"))
+    com.vintly.interfaces.presentation.ApiResponse<MemberResponse.ProfileImage> updateProfileImage(@RequestPart("image") MultipartFile image);
+
+    @Operation(summary = "프로필 사진 삭제", description = "현재 로그인한 회원의 프로필 사진을 삭제하고 기본 아바타로 초기화합니다.", security = @SecurityRequirement(name = "access"))
+    com.vintly.interfaces.presentation.ApiResponse<MemberResponse.ProfileImage> deleteProfileImage();
+
+    @Operation(summary = "한 줄 소개 변경", description = "현재 로그인한 회원의 프로필 한 줄 소개를 수정하거나 초기화합니다.", security = @SecurityRequirement(name = "access"))
+    com.vintly.interfaces.presentation.ApiResponse<MemberResponse.Bio> updateBio(@Valid @RequestBody MemberRequest.ChangeBio request);
 
     @Operation(summary = "회원 탈퇴", description = "현재 로그인한 회원 정보를 삭제합니다. 작성한 게시글/댓글은 작성자명이 del_{memberId}로 익명화된 채 남고, 좋아요는 함께 삭제됩니다. 복구는 불가합니다.", security = @SecurityRequirement(name = "access"))
     com.vintly.interfaces.presentation.ApiResponse<?> withdrawMember(@RequestBody(required = false) MemberRequest.WithdrawMember request, HttpServletResponse response);

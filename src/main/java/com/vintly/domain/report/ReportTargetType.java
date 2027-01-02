@@ -10,7 +10,9 @@ import lombok.RequiredArgsConstructor;
 public enum ReportTargetType {
     BOARD("게시글"),
     BOARD_COMMENT("게시판 댓글"),
-    VINTAGE_COMMENT("매장 댓글");
+    VINTAGE_COMMENT("매장 댓글"),
+    FEED("피드"),
+    FEED_COMMENT("피드 댓글");
 
     private final String description;
 }
